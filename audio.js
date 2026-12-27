@@ -1,7 +1,8 @@
 'use strict';
 /* Il fonico: mette in fila la partitura di dsp.js, la mixa con riverbero, eco e wah, e detta il tempo al gioco. */
 const Snd = (() => {
-  const BD = 60 / DSP.BPM, SD = BD / 4, S = { mode: 'none', level: 0, boss: false, song: null }, bus = {}, bufs = {};
+  let BD = 60 / DSP.BPM, SD = BD / 4, del;
+  const S = { mode: 'none', level: 0, boss: false, song: null }, bus = {}, bufs = {};
   let ctx, out, tone, music, sfx, duck, wah, noiseB, t0 = 0, step = 0, muted = false, fake = 0; const hz = m => 440 * 2 ** ((m - 69) / 12);
   const G = (v, ...to) => { const g = ctx.createGain(); g.gain.value = v; to.forEach(t => g.connect(t)); return g; };
   function init() {
@@ -15,7 +16,7 @@ const Snd = (() => {
       // stanza: riverbero generato
       const ir = ctx.createBuffer(2, ctx.sampleRate * 1.7 | 0, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; l += ((Math.random() * 2 - 1) - l) * (.75 - .33 * t); d[i] = l * Math.exp(-t * 4.2) * (t < .012 ? 0 : 1); } }
       const rev = ctx.createConvolver(); rev.buffer = ir; rev.connect(G(.55, music));
-      const del = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(); del.delayTime.value = SD * 3; fb.gain.value = .58; lp.type = 'lowpass'; lp.frequency.value = 1900; del.connect(lp).connect(fb).connect(del); lp.connect(G(.8, music));
+      del = ctx.createDelay(2); const fb = ctx.createGain(), lp = ctx.createBiquadFilter(); del.delayTime.value = SD * 3; fb.gain.value = .58; lp.type = 'lowpass'; lp.frequency.value = 1900; del.connect(lp).connect(fb).connect(del); lp.connect(G(.8, music));
       duck = G(1, music);                                           // la cassa fa respirare il resto
       const B = (n, v, pan, r, dest = duck) => { const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (p.pan) p.pan.value = pan; p.connect(dest); if (r) p.connect(G(r, rev)); bus[n] = G(v, p); bus[n].v = v; };
       B('drum', .95, 0, .1, music); B('bass', .6, 0, 0); B('keys', 1.35, -.28, .35); B('horn', .0001, .3, .34); B('lead', .0001, -.06, .3); B('pad', 1.5, .1, .5); B('amb', .8, 0, 0, music); B('echo', 1.2, .15, .3); bus.echo.connect(del); B('vox', 1, 0, .3); bus.vox.connect(G(.16, del));
@@ -24,6 +25,13 @@ const Snd = (() => {
       noiseB = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); noiseB.getChannelData(0).set(DSP.noise(ctx.sampleRate / DSP.SR + .01).subarray(0, ctx.sampleRate));
       t0 = ctx.currentTime + .1 - fake * BD; step = Math.ceil(fake * 4); ctx.resume(); setInterval(tick, 25);
     } catch (e) { console.warn(e); ctx = null; }
+  }
+  /** Cambia velocità senza perdere il conto dei battiti. */
+  function tempo(bpm) {
+    if (bpm === DSP.BPM) return;
+    const now = ctx ? (ctx.currentTime - t0) / BD : 0;
+    DSP.tempo(bpm); BD = 60 / bpm; SD = BD / 4;
+    if (ctx) { t0 = ctx.currentTime - now * BD; step = Math.ceil(now * 4); del.delayTime.value = SD * 3; }
   }
   const smp = k => { if (bufs[k]) return bufs[k]; const d = DSP.get(k), b = ctx.createBuffer(1, d.length, DSP.SR); b.getChannelData(0).set(d); return bufs[k] = b; };
   function hit(k, v, b, t) { const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = smp(k); g.gain.value = v; n.connect(g).connect(b); n.start(Math.max(t, ctx.currentTime)); }
@@ -36,7 +44,7 @@ const Snd = (() => {
   function osc(type, f, t, d, peak, o = {}) { const n = ctx.createOscillator(), g = ctx.createGain(); n.type = type; n.frequency.setValueAtTime(f, t); if (o.to) n.frequency.exponentialRampToValueAtTime(o.to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + (o.a || .005)); g.gain.exponentialRampToValueAtTime(.0001, t + d); let e = n; if (o.f) { e = ctx.createBiquadFilter(); e.type = o.ft || 'lowpass'; e.Q.value = o.q || 1; e.frequency.setValueAtTime(o.f, t); if (o.f2) e.frequency.exponentialRampToValueAtTime(o.f2, t + d); n.connect(e); } e.connect(g).connect(sfx); n.start(t); n.stop(t + d + .05); }
   function hiss(t, d, peak, f, ft, f2) { const n = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseB; n.loop = true; q.type = ft; q.frequency.setValueAtTime(f, t); if (f2) q.frequency.exponentialRampToValueAtTime(f2, t + d); q.Q.value = 1; g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); n.connect(q).connect(g).connect(sfx); n.start(t, Math.random() * .8); n.stop(t + d + .02); }
   return {
-    BD, S, init,
+    get BD() { return BD; }, S, init, tempo,
     beat() { return ctx && ctx.state === 'running' ? (ctx.currentTime - t0 - (ctx.outputLatency || 0)) / BD : fake; },
     adv(dt) { if (!ctx || ctx.state !== 'running') fake += dt / BD; else fake = (ctx.currentTime - t0) / BD; },
     // il groove apre gli strati: chitarra, fiati, solista

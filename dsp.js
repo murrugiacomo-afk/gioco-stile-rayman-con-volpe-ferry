@@ -55,8 +55,17 @@ const DSP = (() => {
   };
   const get = k => { if (bank[k]) return bank[k]; const i = k.indexOf(':'), n = i < 0 ? k : k.slice(0, i), a = i < 0 ? undefined : k.slice(i + 1); return bank[k] = make[n](n[0] === 'b' || n === 'clv' || n === 'ep' ? +a : a); };
 
-  /* ---------- PARTITURA ---------- 108 bpm, Mi dorico. Forma: A (riff) 8, B (salita) 8, C (ritornello) 8, D (stacco) 8 */
-  const BPM = 108, SD = 60 / BPM / 4;
+  /* ---------- PARTITURE ----------
+     Un brano è una funzione (i, S) => note: i = sedicesimo dall'inizio, S = { mode, level, boss, song }.
+     Ogni nota è [campione, volume, canale del mixer, ritardo in secondi]. Per aggiungerne uno: DSP.addTrack(nome, fn).
+     Il tempo lo decide il livello con DSP.tempo(bpm); SD è la durata di un sedicesimo. */
+  let BPM = 108, SD = 60 / BPM / 4;
+  const TRACKS = {};
+  const addTrack = (name, fn) => { TRACKS[name] = fn; };
+  const tempo = b => { BPM = b; SD = 60 / BPM / 4; };
+  const score = (i, S) => TRACKS[S.mode] ? TRACKS[S.mode](i, S) : [];
+
+  /* ---- "funk": Mi dorico, pensato a 108 bpm. Forma: A (riff) 8, B (salita) 8, C (ritornello) 8, D (stacco) 8 */
   const CH = { // fondamentale del basso, chitarra, archi e fiati
     Em: [28, '62,67,71,74', '55,62,66,71', '67,71,76'], A: [33, '61,67,71,74', '55,61,66,69', '67,73,76'], C: [36, '64,67,71,74', '55,60,64,71', '67,72,76'],
     B: [35, '63,69,74,78', '54,57,63,69', '66,69,75'], D: [38, '62,66,69,76', '54,57,62,69', '66,69,74'], G: [31, '62,66,71,74', '55,59,62,66', '67,71,74'], F: [29, '63,69,72,75', '57,60,63,69', '65,69,72'] };
@@ -70,17 +79,24 @@ const DSP = (() => {
   const MEL = [[[0, 76, 3], [4, 79, 2], [6, 78, 1], [7, 76, 3], [11, 74, 2], [14, 71, 2]], [[0, 73, 4], [6, 76, 2], [8, 79, 5], [14, 76, 2]], [[0, 76, 3], [4, 79, 2], [6, 81, 1], [7, 83, 5], [13, 81, 1], [14, 79, 2]], [[0, 81, 3], [4, 79, 2], [6, 76, 2], [8, 78, 3], [12, 75, 4]], [[0, 76, 3], [4, 79, 2], [6, 78, 1], [7, 76, 3], [11, 74, 2], [14, 71, 2]], [[0, 73, 4], [6, 76, 2], [8, 79, 5], [14, 83, 2]], [[0, 86, 4], [5, 83, 3], [8, 81, 3], [12, 78, 4]], [[0, 79, 4], [5, 76, 2], [8, 75, 2], [10, 78, 2], [12, 83, 4]]];
   const BBOSS = ['R R x R O x R R x R 6 5 R x 4 3', 'R R x R O x R R x R 3 # 4 5 7 O'], DB = { ...DEG, 6: 11, '#': 4 };
 
-  function score(i, S) {
+  /* ---- "sad": la città senza musica, pioggia e piano elettrico */
+  function sad(i) {
+    const ev = [], s = i % 16, bar = i >> 4, E = (k, v, bus, dt = 0) => ev.push([k, v, bus, dt]), hum = () => rn() * .003;
+    const N = [[52, 59, 62, 66], [48, 55, 59, 64], [45, 52, 60, 67], [47, 54, 57, 63]][bar % 4], up = [71, 67, 72, 66];
+    if (s % 4 === 0) E('ep:' + (N[s / 4] + 12), .5, 'keys', hum() * 4);
+    if (s === 0) E('bf:' + (N[0] - 12), .5, 'keys');
+    if (s === 6 && bar % 2 === 0) E('ep:' + (up[bar % 4] + 12), .3, 'keys');
+    if (s === 11 && bar % 4 === 3) E('ep:83', .22, 'keys');
+    if (i % 20 === 0) E('crackle', .5, 'amb');
+    if (i % 24 === 0) E('rain', .55, 'amb');
+    return ev;
+  }
+
+  function funk(i, S) {
     const ev = [], s = i % 16, bar = i >> 4, E = (k, v, bus, dt = 0) => ev.push([k, v, bus, dt]), hum = () => (rn()) * .003, sw = s % 2 ? SD * .17 : 0;
     const ch = (sec, b, st) => { const p = FORM[sec][b % 8].split(' '); return CH[p[1] && st >= 8 ? p[1] : p[0]]; };
     const bass = (t, R, tab = DEG, lo = 'bt') => { const c = t.split(' ')[s]; if (c === '.') return; if (c === 'x') return E('bg', .5, 'bass', sw); const n = R + tab[c] + (tab[c] === undefined ? 0 : 0), hi = 'O7o'.includes(c) && s % 4; E((hi ? 'bp:' : lo + ':') + n, hi ? .62 : .8, 'bass', sw + hum()); };
     const kit = (K, Sn, Ht, hv = 1) => { if (K[s] === 'K') E('kick', .95, 'drum', sw); if (K[s] === 'k') E('kick', .55, 'drum', sw); if (Sn[s] === 'S') { E('snare', .8, 'drum', sw + .004); } if (Sn[s] === 'g') E('ghost', .4 + rn() * .1, 'drum', sw + hum()); if (Ht[s] === 'x') E('hat:c', (s % 4 ? .26 : .42) * hv, 'drum', sw + hum()); if (Ht[s] === 'o') E('hat:o', .34 * hv, 'drum', sw); };
-    if (S.mode === 'sad') {
-      const N = [[52, 59, 62, 66], [48, 55, 59, 64], [45, 52, 60, 67], [47, 54, 57, 63]][bar % 4], up = [71, 67, 72, 66];
-      if (s % 4 === 0) E('ep:' + (N[s / 4] + 12), .5, 'keys', hum() * 4); if (s === 0) E('bf:' + (N[0] - 12), .5, 'keys'); if (s === 6 && bar % 2 === 0) E('ep:' + (up[bar % 4] + 12), .3, 'keys'); if (s === 11 && bar % 4 === 3) E('ep:83', .22, 'keys');
-      if (i % 20 === 0) E('crackle', .5, 'amb'); if (i % 24 === 0) E('rain', .55, 'amb'); return ev;
-    }
-    if (S.mode !== 'funk') return ev;
     if (S.boss) {
       const R = [28, 28, 31, 29][bar % 4], C = [CH.Em, CH.Em, CH.G, CH.F][bar % 4];
       kit(bar % 2 ? 'K.kK..K.K.kK..kk' : 'K.kK..K.K.kK..K.', bar % 4 === 3 ? '....S..g.gS.SSSS' : DR.S, 'xxxxxxxxxxxxxxxo', .9); if (s % 4 === 2) E('tamb', .4, 'drum', sw); if (i % 64 === 0) E('crash', .5, 'drum');
@@ -125,7 +141,15 @@ const DSP = (() => {
     const syl = [...line.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').matchAll(/([^aeiou]*)([aeiou])[iu]?(?![\u0300-\u036f])/g)].slice(0, 20), N = Math.max(1, syl.length), sp = 6 / Math.max(N, 8);
     return syl.map((m, i) => { const l = i === N - 1 ? .85 : Math.max(.13, sp * 60 / BPM * .93), c = (m[1].match(/[bcdfgklmnpqrstvz]/) || [''])[0]; return { t: i * sp, k: `vox:${m[2]}/${SC[i === N - 1 ? 13 : Math.floor(i * 13 / N)]}/${l.toFixed(2)}/${c}` }; });
   }
-  function keys() { const K = new Set(['crackle', 'rain']); const o = Math.random; for (let i = 0; i < 512; i++) for (const e of score(i, { mode: 'funk', level: 3 })) K.add(e[0]); for (let i = 0; i < 64; i++) { for (const e of score(i, { mode: 'funk', boss: true })) K.add(e[0]); for (const e of score(i, { mode: 'sad' })) K.add(e[0]); } for (let i = 0; i < 160; i++) for (const e of score(i, { mode: 'funk', song: 0 })) K.add(e[0]); return [...K]; }
-  return { SR, BPM, bank, get, score, sing, keys, svf, noise };
+  addTrack('sad', sad);
+  addTrack('funk', funk);
+  /** Tutti i campioni che un livello userà: prima quello a musica accesa (con boss e canzone), poi quello a musica spenta. */
+  function keys(on = 'funk', off = 'sad') {
+    const K = new Set(['crackle', 'rain']), scan = (n, S) => { for (let i = 0; i < n; i++) for (const e of score(i, S)) K.add(e[0]); };
+    scan(512, { mode: on, level: 3 }); scan(64, { mode: on, level: 3, boss: true }); scan(160, { mode: on, level: 3, song: 0 });
+    scan(64, { mode: off });
+    return [...K];
+  }
+  return { SR, get BPM() { return BPM; }, bank, get, score, sing, keys, tempo, addTrack, svf, noise };
 })();
 if (typeof module !== 'undefined') module.exports = DSP;

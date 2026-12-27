@@ -24,7 +24,7 @@
     <button id="bPlay" class="big">Gioca</button>
     <button id="bCont" hidden>Continua</button>
     <button id="bMap">I mondi</button>
-    <div id="load" hidden><p id="loadT">Costruisco Groovopoli</p><div><i id="bar"></i></div></div>
+    <div id="load" class="loading" hidden><p id="loadT">Costruisco Groovopoli</p><div><i id="bar"></i></div></div>
     <p class="hint">Demo del mondo Funk. Meglio con le cuffie.</p>
   </div>
 </section>
@@ -63,19 +63,45 @@
   <div id="worlds"></div>
 </section>
 
+<section id="ask" class="scr dim" hidden>
+  <div class="tape">
+    <h2>Partita nuova?</h2>
+    <p id="askT"></p>
+    <div class="row"><button id="bNo" class="big">Torna indietro</button><button id="bYes">Ricomincia</button></div>
+  </div>
+</section>
+
+<section id="wait" class="scr" hidden>
+  <div class="loading"><p id="waitT"></p><div><i id="waitBar"></i></div></div>
+</section>
+
 <div id="dlg" hidden role="dialog" aria-live="polite"><b id="dWho"></b><p id="dTxt"></p><button id="dNext">Avanti</button></div>
 
 <script src="three.min.js"></script>
 <script src="core.js"></script>
 <script src="dsp.js"></script>
 <script src="audio.js"></script>
-<script src="level.js"></script>
+<!-- mondi e livelli: ogni livello nuovo è un file in levels/ e una riga qui -->
+<script src="levels.js"></script>
+<script src="worlds.js"></script>
+<script src="levels/funk-finale.js"></script>
+<!-- grafica -->
 <script src="sculpt.js"></script>
 <script src="tex.js"></script>
 <script src="grass.js"></script>
 <script src="post.js"></script>
 <script src="models.js"></script>
+<script src="scenery.js"></script>
 <script src="world.js"></script>
-<script src="game.js"></script>
+<!-- gioco -->
+<script src="state.js"></script>
+<script src="save.js"></script>
+<script src="input.js"></script>
+<script src="ui.js"></script>
+<script src="book.js"></script>
+<script src="boss.js"></script>
+<script src="rules.js"></script>
+<script src="hud.js"></script>
+<script src="main.js"></script>
 </body>
 </html>
