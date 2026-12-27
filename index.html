@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Ferry e il nastro perduto</title>
+<meta name="claude:search" content="Gioco platform 2.5D in italiano, giocabile nel browser, con scenari 3D illuminati, nebbia, raggi di luce e colori psichedelici. Si guida Ferry, una volpe di strada goffa, alla ricerca dei genitori scomparsi: il walkman trasforma la città piovosa nel mondo Funk, il taccuino raccoglie versi per comporre una canzone che Ferry canta. Demo del primo mondo con boss, colonna sonora funk originale e mappa dei mondi futuri.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Fredoka:wght@500;600;700&family=Gochi+Hand&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Area di gioco"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+
+<div id="touch" hidden>
+  <div><button data-k="left" aria-label="Sinistra"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button><button data-k="right" aria-label="Destra"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></button></div>
+  <div><button data-k="walk" class="w">Walkman</button><button data-k="slap" class="s">Slap</button><button data-k="jump" class="j">Salta</button></div>
+</div>
+<div id="corner" hidden><button id="bNote">Taccuino</button><button id="bPause">Pausa</button></div>
+
+<section id="title" class="scr">
+  <div class="logo"><h1>Ferry</h1><p>e il nastro perduto</p></div>
+  <div class="menu">
+    <button id="bPlay" class="big">Gioca</button>
+    <button id="bCont" hidden>Continua</button>
+    <button id="bMap">I mondi</button>
+    <div id="load" hidden><p id="loadT">Costruisco Groovopoli</p><div><i id="bar"></i></div></div>
+    <p class="hint">Demo del mondo Funk. Meglio con le cuffie.</p>
+  </div>
+</section>
+
+<section id="pause" class="scr dim" hidden>
+  <div class="tape">
+    <h2>Pausa</h2>
+    <dl>
+      <dt>Muoviti</dt><dd>Frecce o A D</dd>
+      <dt>Salta</dt><dd>Spazio, W o freccia su</dd>
+      <dt>Plana</dt><dd>Tieni premuto il salto in aria</dd>
+      <dt>Slap di basso</dt><dd>X o J</dd>
+      <dt>Walkman</dt><dd>C, K o Shift</dd>
+      <dt>Taccuino</dt><dd>N</dd>
+      <dt>Muto</dt><dd>M</dd>
+    </dl>
+    <div class="row"><button id="bRes" class="big">Riprendi</button><button id="bMute">Audio: acceso</button><button id="bQuit">Esci al titolo</button></div>
+  </div>
+</section>
+
+<section id="book" class="scr dim" hidden>
+  <div class="paper">
+    <h2 id="bkT">Taccuino</h2>
+    <p id="bkP"></p>
+    <ol id="slots"></ol>
+    <p id="rhyme" aria-live="polite"></p>
+    <h3 id="bkL">Versi trovati</h3>
+    <div id="pool"></div>
+    <form id="own"><label for="ownV">Un verso tuo</label><div class="row"><input id="ownV" maxlength="60" autocomplete="off" placeholder="Scrivi quello che ti passa in testa"><button>Aggiungi</button></div></form>
+    <div class="row"><button id="bSing" class="big">Canta</button><button id="bClose">Chiudi</button></div>
+  </div>
+</section>
+
+<section id="map" class="scr" hidden>
+  <header><h2>Ogni genere, un altro mondo</h2><button id="bBack">Torna al titolo</button></header>
+  <div id="worlds"></div>
+</section>
+
+<div id="dlg" hidden role="dialog" aria-live="polite"><b id="dWho"></b><p id="dTxt"></p><button id="dNext">Avanti</button></div>
+
+<script src="three.min.js"></script>
+<script src="core.js"></script>
+<script src="dsp.js"></script>
+<script src="audio.js"></script>
+<script src="level.js"></script>
+<script src="sculpt.js"></script>
+<script src="models.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

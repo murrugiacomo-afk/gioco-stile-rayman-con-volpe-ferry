@@ -1,0 +1,14 @@
+'use strict';
+const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, k) => a + (b - a) * k;
+const rnd = n => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+/* Un genere = cielo, luci e look di Ferry. Aggiungere un mondo parte da qui. */
+const STYLES = {
+  street: { sky: ['#0d1526', '#2a3a5c', '#6d7f9d'], ray: '#9fb6dd', fog: '#2b3a58', key: ['#a9c1ec', 1.15], hemi: ['#5c7299', '#0f1522', .75], rim: '#6f9be0', glow: '#ffb35c', stone: '#8893a8', brick: '#6f7a92', shag: ['#333', '#333', '#333'], mist: '#7b8fb3', top: '#1f6d74', trim: '#c9d6da', pants: '#2c3f5e', shoe: '#cfc9bc', sole: '#8a2f2a', hair: 'cap' },
+  funk: { sky: ['#160a4a', '#a3177f', '#ff8a2e'], ray: '#ffb86a', fog: '#6a2fc0', key: ['#ffd3a8', 1.7], hemi: ['#8a7cff', '#5a1050', .9], rim: '#19e0cf', glow: '#ff3fa4', stone: '#8f7fc4', brick: '#5f4fae', shag: ['#ff9a14', '#ff4a10', '#e3126f'], mist: '#ff3fa0', top: '#d11268', trim: '#ffb91f', pants: '#5a20a8', shoe: '#ffb01c', sole: '#d11268', hair: 'afro', flare: 1 },
+  dub: { sky: ['#032b22', '#0d8a58', '#f2b51d'], ray: '#ffe08a', fog: '#0c5a45', key: ['#ffe2a0', 1.7], hemi: ['#6fe0a0', '#06281f', .8], rim: '#ff5a3c', glow: '#f2b51d', stone: '#5d9477', brick: '#3f7a60', shag: ['#f2b51d', '#0f7a55', '#d53a22'], mist: '#4fe0a0', top: '#e0a516', trim: '#0f7a55', pants: '#6e3a1a', shoe: '#d53a22', sole: '#fff1cf', hair: 'dread' },
+  punk: { sky: ['#1a0310', '#d10f3c', '#f5e52a'], ray: '#ffffff', fog: '#7d1030', key: ['#fff3b0', 1.9], hemi: ['#ff5a7a', '#1a0510', .8], rim: '#f5e52a', glow: '#ff2f6a', stone: '#8f5a66', brick: '#7a2f42', shag: ['#f5e52a', '#ff2f6a', '#17171c'], mist: '#ff5a7a', top: '#15151a', trim: '#ff2f6a', pants: '#a81f1f', shoe: '#15151a', sole: '#f5e52a', hair: 'mohawk' },
+  jazz: { sky: ['#050a2a', '#1b3a9c', '#7fa6ff'], ray: '#cfe0ff', fog: '#142a70', key: ['#c4d6ff', 1.5], hemi: ['#6f90ff', '#070d30', .8], rim: '#ffcf7a', glow: '#5a8cff', stone: '#6478b4', brick: '#4a5c9c', shag: ['#ffd98a', '#2c49a8', '#141c5c'], mist: '#6f90ff', top: '#1c2358', trim: '#ffe2a0', pants: '#1c2358', shoe: '#0d1030', sole: '#ffe2a0', hair: 'fedora' },
+  techno: { sky: ['#01131c', '#067f8f', '#b9ff3a'], ray: '#b9fff0', fog: '#06505f', key: ['#d0fff6', 1.6], hemi: ['#3ef0d8', '#021018', .8], rim: '#c6ff4a', glow: '#3ef0d8', stone: '#5a8c98', brick: '#3f6f80', shag: ['#c6ff4a', '#0a8f9c', '#062a38'], mist: '#3ef0d8', top: '#d8e8e8', trim: '#c6ff4a', pants: '#102c3a', shoe: '#c6ff4a', sole: '#e9f6f6', hair: 'visor' },
+  opera: { sky: ['#25030a', '#9c1426', '#ffc46a'], ray: '#ffe0b0', fog: '#5e0d1c', key: ['#ffe0b0', 1.7], hemi: ['#ff8a7a', '#25030a', .8], rim: '#ffc46a', glow: '#ffb040', stone: '#9c6a5a', brick: '#8a3a3f', shag: ['#ffc46a', '#a3142a', '#5e0d1c'], mist: '#ff8a7a', top: '#1a1016', trim: '#f0b45a', pants: '#1a1016', shoe: '#1a1016', sole: '#f0b45a', hair: 'wig' },
+};
