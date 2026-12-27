@@ -1,11 +1,11 @@
 'use strict';
 /* Mondo 1: Groovopoli. Unità = pixel virtuali, schermo alto 720. Salto: circa 160 in alto, 280 in lungo. */
-const VERSES = [
+let VERSES = [
   'Ho le scarpe slacciate e la coda nel vento', 'cado a ritmo di basso, ma cado contento',
   'Mamma, papà, vi cerco in ogni canzone', 'con la fame, la luna e un walkman arancione',
   'Questa strada è una molla e rimbalza nel cuore', 'se mi perdo mi trovo seguendo il rumore'];
 
-const LEVEL = (() => {
+let LEVEL = (() => {
   const solid = [], plat = [], notes = [], foes = [], decorL = [], spk = [];
   const G = (x, y, w, h = 1500) => solid.push({ x, y, w, h });
   const P = (k, x, y, w, o = {}) => plat.push({ k, x, y, w, x0: x, y0: y, ...o });
@@ -43,7 +43,8 @@ const LEVEL = (() => {
     pages: [{ x: 3280, y: 275, v: 1 }, { x: 5470, y: 210, v: 2 }, { x: 6215, y: 145, v: 3 }, { x: 8150, y: 65, v: 4 }],
     cps: [{ x: 1640, y: 600 }, { x: 4020, y: 600 }, { x: 5900, y: 440 }, { x: 8600, y: 600 }, { x: 9330, y: 600 }],
     book: { x: 700, y: 545 }, walk: { x: 1195, y: 405 }, zia: [{ x: 1890, y: 600, id: 'zia1' }, { x: 4290, y: 600, id: 'zia2' }, { x: 9250, y: 600, id: 'zia3' }],
-    arena: { a: 9470, b: 10450, y: 600 },
+    arena: { a: 9470, b: 10450, y: 600 }, id: 'funk', door: { x: 9960, y: 600 }, x0: -1300, x1: 12600, titleX: 1735, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, hot: ['#ffc21f', '#e5197d', '#0fb5a6', '#ff7a1a'],
+    boss: { name: 'Il Gran Tappo', hp: 20, v: 1060, vx: 430, sv: 430, n: 3, idle: 1.35, seq: 'HTHHS' },
   };
 })();
 
@@ -62,7 +63,7 @@ const TALK = {
 
 const WORLDS = [
   ['funk', 'Funk', 'Groovopoli', 'Tutto rimbalza a tempo. Il walkman accende e spegne la città, il groove gonfia l\'afro.', '#ff7a1a', '#2b0b3f'],
-  ['dub', 'Dub', 'Baia Bassa', 'Gravità lenta e echi: ogni salto di Ferry lascia una copia che lo ripete dopo due battute.', '#0f7a55', '#fff1cf'],
+  ['dub', 'Dub', 'Baia Bassa', 'Gravità lenta e echi: ogni salto di Ferry lascia una copia che lo ripete dopo due battiti e resta lì a fare da gradino.', '#0f7a55', '#fff1cf'],
   ['punk', 'Punk', 'Strappo City', 'Un mondo di carta a 180 battiti. Si strappano muri, pavimenti e, per sbaglio, i pantaloni.', '#f7ef3a', '#16060c'],
   ['jazz', 'Jazz', 'Notte Storta', 'Le strade improvvisano: il livello cambia forma ogni volta che Ferry azzarda una nota.', '#2c49a8', '#fff1cf'],
   ['techno', 'Techno', 'Fabbrica 4/4', 'Il mondo è un loop di quattro battute. Quello che registri nel primo giro ti aiuta nel secondo.', '#0a5f6c', '#e9f6f6'],

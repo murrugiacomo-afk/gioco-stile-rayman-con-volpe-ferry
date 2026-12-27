@@ -79,3 +79,5 @@ input{flex:1 1 200px;font:inherit;color:#2b1220;background:#fffaf0;border:2px so
 .world .soon{font-weight:700;min-height:48px;line-height:48px;margin:0;color:var(--mu)}
 @media(max-height:480px){.logo h1{font-size:88px}.menu{flex-direction:row;flex-wrap:wrap;align-items:center}#touch button{width:64px;height:64px}#touch .j{width:78px;height:78px}#touch>div:last-child{max-width:none}#dlg p{min-height:0}}
 @media(max-width:480px){#dlg{grid-template-columns:1fr}#dlg button{justify-self:end}}
+
+.world .row{display:flex;gap:10px;flex-wrap:wrap}.world .sec{background:#0008;color:#fff}.world.done h3::after{content:" ✓"}

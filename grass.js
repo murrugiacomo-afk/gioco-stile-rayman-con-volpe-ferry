@@ -12,14 +12,14 @@ const Grass = (() => {
         .replace('#include <color_fragment>', `float a1=wn(vec3(vW.x*.0055,0.,vW.z*.012)),a2=wn(vec3(vW.x*.019+5.,vW.y*.02,vW.z*.025)),a3=wh(floor(vW*3.));vec3 tip=mix(c3,c2,smoothstep(.25,.55,a1*.7+a2*.35));tip=mix(tip,c1,smoothstep(.55,.82,a1*.6+a2*.5));tip*=.75+.5*a3;vec3 ro=mix(c3,vec3(.03,.0,.06),.72)*.5;diffuseColor.rgb=mix(ro,tip,smoothstep(.05,.95,vT));`)
         .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=tip*pow(vT,3.)*(.05+.10*uPul*smoothstep(.45,.75,a2));`)
         .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;');
-    }; m.customProgramCacheKey = () => 'grass'; return m;
+    }; m.customProgramCacheKey = () => 'grass'; m.userData.keep = true; return m;
   }
   const nz = (x, z) => n3(x * .011, 3.3, z * .017) * .6 + n3(x * .037, 1.1, z * .05) * .4;
   /* w: larghezza, y: quota, z0..z1: fascia, dens: fili per unità di larghezza */
   function build(x0, w, y, z0, z1, dens, o = {}) {
-    mat = mat || material(); const P = [], A = [], D = [], n = w * dens | 0, zf = z1; for (let i = 0; i < n; i++) {
+    mat = mat || material(); const P = [], A = [], D = [], n = Math.max(1, w * dens | 0), zf = z1; for (let i = 0; i < n; i++) {
       const s = x0 * 3.1 + i * 1.37 + y, x = x0 + rnd(s) * w, edge = rnd(s + .5) < (o.edge || .2), z = edge ? zf - rnd(s + .2) * 7 : lerp(z0, z1, rnd(s + .2)), m = nz(x, z); if (o.skip && o.skip.some(q => x > q.x - 26 && x < q.x + q.w + 26 && z > -60)) continue; if (!edge && m < (o.bare ?? -.22) && rnd(s + .9) > .12) continue; if (edge && nz(x, 160) < -.3 && rnd(s + .8) > .2) continue;
-      const back = smooth(-20, -110, z), tall = lerp(o.low || 13, o.high || 34, back) * (.62 + .7 * rnd(s + .3)) * (1 + clamp(m, -.3, .5) * .8), k = edge ? .55 + rnd(s + .6) * .45 : 0; P.push(x, y - (edge ? rnd(s + .7) * 6 : 0), z); A.push(edge ? 17 + rnd(s + .3) * 26 * (.6 + m) : tall, 2.4 + rnd(s + .1) * 2.4, rnd(s + .4) * TAU, rnd(s + .77)); D.push(k); }
+      const back = smooth(-20, -110, z), tall = lerp(o.low || 13, o.high || 34, back) * (.62 + .7 * rnd(s + .3)) * (1 + clamp(m, -.3, .5) * .8), k = edge ? .55 + rnd(s + .6) * .45 : 0; P.push(x, y - (edge ? rnd(s + .7) * 6 : 0), z); A.push(edge ? 17 + rnd(s + .3) * 26 * (.6 + m) : tall, (2.4 + rnd(s + .1) * 2.4) * (o.wide || 1), rnd(s + .4) * TAU, rnd(s + .77)); D.push(k); }
     const g = new THREE.InstancedBufferGeometry(); g.index = blade.index; g.attributes.position = blade.attributes.position; g.attributes.normal = blade.attributes.normal; g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(P), 3)); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iD', new THREE.InstancedBufferAttribute(new Float32Array(D), 1)); g.instanceCount = D.length; g.boundingSphere = new THREE.Sphere(V3(x0 + w / 2, y, 0), w / 2 + 180);
     const me = new THREE.Mesh(g, mat); me.receiveShadow = true; return me;
   }

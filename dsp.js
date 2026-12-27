@@ -53,7 +53,7 @@ const DSP = (() => {
     // la voce di Ferry: una sillaba, con le formanti della vocale
     vox(a) { const [v, m, l, c] = a.split('/'), L = +l, f = hz(+m), src = saw(f, L, { p: t => (1 - .05 * exp(-t * 30)) * (1 + .009 * Math.min(1, t * 3) * Math.sin(TP * 5.4 * t)) }); add(src, saw(f * 1.004, L), .6); add(src, noise(L), .05); const F = VOW[v] || VOW.a, x = buf(L); F.forEach((q, i) => add(x, svf(src, t => q * (1 - .25 * exp(-t * 28)), [7, 9, 9][i], 'bp'), [1, .8, .4][i])); add(x, svf(src, 260, 1), .25); envl(x, c ? .035 : .015, .5, .8, .06); if (c && 'sztcfgpk'.includes(c)) { const n = noise('szf'.includes(c) ? .08 : .025); envl(n, .004, .02, .3, .01); add(x, svf(n, 'sz'.includes(c) ? 6400 : 2900, 1.2, 'bp'), .9); } return norm(x, .8); },
   };
-  const get = k => { if (bank[k]) return bank[k]; const i = k.indexOf(':'), n = i < 0 ? k : k.slice(0, i), a = i < 0 ? undefined : k.slice(i + 1); return bank[k] = make[n](n[0] === 'b' || n === 'clv' || n === 'ep' ? +a : a); };
+  const get = k => { if (bank[k] && bank[k].length) return bank[k]; const i = k.indexOf(':'), n = i < 0 ? k : k.slice(0, i), a = i < 0 ? undefined : k.slice(i + 1); return bank[k] = make[n](n[0] === 'b' && n !== 'br' || n === 'clv' || n === 'ep' ? +a : a); };
 
   /* ---------- PARTITURA ---------- 108 bpm, Mi dorico. Forma: A (riff) 8, B (salita) 8, C (ritornello) 8, D (stacco) 8 */
   const BPM = 108, SD = 60 / BPM / 4;
@@ -79,6 +79,11 @@ const DSP = (() => {
       const N = [[52, 59, 62, 66], [48, 55, 59, 64], [45, 52, 60, 67], [47, 54, 57, 63]][bar % 4], up = [71, 67, 72, 66];
       if (s % 4 === 0) E('ep:' + (N[s / 4] + 12), .5, 'keys', hum() * 4); if (s === 0) E('bf:' + (N[0] - 12), .5, 'keys'); if (s === 6 && bar % 2 === 0) E('ep:' + (up[bar % 4] + 12), .3, 'keys'); if (s === 11 && bar % 4 === 3) E('ep:83', .22, 'keys');
       if (i % 20 === 0) E('crackle', .5, 'amb'); if (i % 24 === 0) E('rain', .55, 'amb'); return ev;
+    }
+    const TU = api.tunes && api.tunes[S.mode];
+    if (TU) { // gli altri mondi (music.js): nel finale il passo 0 è la prima nota cantata
+      if (S.song != null && i < S.song * 4) { const k = i - S.song * 4; TU.conta(k, (k % 16 + 16) % 16, E); return ev; }
+      TU.score(S.song != null ? i - S.song * 4 : i, S, E); const L = S.boss || S.song != null ? 3 : S.level || 0; return L > 2 ? ev : ev.filter(e => !(e[2] === 'gtr' && L < 1 || e[2] === 'horn' && L < 2 || e[2] === 'lead' && L < 3)); // gli strati chiusi non si suonano
     }
     if (S.mode !== 'funk') return ev;
     if (S.boss) {
@@ -120,12 +125,25 @@ const DSP = (() => {
     return ev;
   }
   /* Dal testo alla melodia: una nota per sillaba, sull'armonia del momento */
-  function sing(line, v) {
-    const SC = [[64, 67, 69, 71, 69, 67, 71, 74, 71, 69, 67, 66, 67, 64], [64, 64, 67, 69, 67, 64, 62, 61, 64, 67, 64, 62, 61, 57], [71, 71, 74, 74, 71, 69, 67, 67, 69, 71, 67, 66, 66, 71], [67, 71, 74, 73, 71, 67, 66, 64, 67, 71, 74, 75, 78, 76]][v % 4];
-    const syl = [...line.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').matchAll(/([^aeiou]*)([aeiou])[iu]?(?![\u0300-\u036f])/g)].slice(0, 20), N = Math.max(1, syl.length), sp = 6 / Math.max(N, 8);
-    return syl.map((m, i) => { const l = i === N - 1 ? .85 : Math.max(.13, sp * 60 / BPM * .93), c = (m[1].match(/[bcdfgklmnpqrstvz]/) || [''])[0]; return { t: i * sp, k: `vox:${m[2]}/${SC[i === N - 1 ? 13 : Math.floor(i * 13 / N)]}/${l.toFixed(2)}/${c}` }; });
+  function sing(line, v, id) {
+    const TU = api.tunes && api.tunes[id], bpm = TU ? TU.bpm : BPM, vb = TU ? TU.vb : 8;
+    const SC = (TU ? TU.sc : [[64, 67, 69, 71, 69, 67, 71, 74, 71, 69, 67, 66, 67, 64], [64, 64, 67, 69, 67, 64, 62, 61, 64, 67, 64, 62, 61, 57], [71, 71, 74, 74, 71, 69, 67, 67, 69, 71, 67, 66, 66, 71], [67, 71, 74, 73, 71, 67, 66, 64, 67, 71, 74, 75, 78, 76]])[v % 4];
+    const syl = [...line.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').matchAll(/([^aeiou]*)([aeiou])[iu]?(?![\u0300-\u036f])/g)].slice(0, 20), N = Math.max(1, syl.length), sp = vb * .75 / Math.max(N, 8);
+    if (TU) { // negli altri mondi: sillabe sulla griglia del genere e voce col carattere del posto
+      const gr = id === 'jazz' ? sp >= 1 / 3 ? 3 : 6 : 4, T = syl.map((_, i) => Math.round(i * sp * gr) / gr);
+      return syl.map((m, i) => { const l = i === N - 1 ? .85 : Math.max(.12, Math.min(.6, (T[i + 1] - T[i]) * 60 / bpm * .95)), c = (m[1].match(/[bcdfgklmnpqrstvz]/) || [''])[0]; return { t: T[i], k: `vx:${TU.voce}/${m[2]}/${SC[i === N - 1 ? 13 : Math.floor(i * 13 / N)]}/${l.toFixed(2)}/${c}` }; });
+    }
+    return syl.map((m, i) => { const l = i === N - 1 ? .85 : Math.max(.13, sp * 60 / bpm * .93), c = (m[1].match(/[bcdfgklmnpqrstvz]/) || [''])[0]; return { t: i * sp, k: `vox:${m[2]}/${SC[i === N - 1 ? 13 : Math.floor(i * 13 / N)]}/${l.toFixed(2)}/${c}` }; });
   }
-  function keys() { const K = new Set(['crackle', 'rain']); const o = Math.random; for (let i = 0; i < 512; i++) for (const e of score(i, { mode: 'funk', level: 3 })) K.add(e[0]); for (let i = 0; i < 64; i++) { for (const e of score(i, { mode: 'funk', boss: true })) K.add(e[0]); for (const e of score(i, { mode: 'sad' })) K.add(e[0]); } for (let i = 0; i < 160; i++) for (const e of score(i, { mode: 'funk', song: 0 })) K.add(e[0]); return [...K]; }
-  return { SR, BPM, bank, get, score, sing, keys, svf, noise };
+  // i campioni degli effetti: pronti prima, così il gioco non inciampa
+  const FXK = ['kick', 'crash', 'gx:0', 'gx:1', 'bt:40', 'bp:40', 'bp:52'], TALK = [...'aeiou'].flatMap(v => [38, 57, 59, 61].map(m => `vox:${v}/${m}/0.08/`));
+  function keys(id) {
+    if (id && id !== 'funk') {
+      const K = new Set(), T = api.tunes[id], st = T.len * 16, go = (S, a, b) => { for (let i = a; i < b; i++) for (const e of score(i, { mode: id, ...S })) K.add(e[0]); };
+      for (let l = 0; l < 4; l++) go({ level: l }, 0, st); go({ boss: true, level: 3 }, 0, 256); go({ song: 8, level: 3 }, 0, 32 + T.vb * 16 + 128); for (const k of [...FXK, ...(T.fxk || []), ...TALK]) K.add(k); return [...K];
+    }
+    const K = new Set(['crackle', 'rain']); for (let i = 0; i < 512; i++) for (const e of score(i, { mode: 'funk', level: 3 })) K.add(e[0]); for (let i = 0; i < 64; i++) { for (const e of score(i, { mode: 'funk', boss: true })) K.add(e[0]); for (const e of score(i, { mode: 'sad' })) K.add(e[0]); } for (let i = 0; i < 160; i++) for (const e of score(i, { mode: 'funk', song: 0 })) K.add(e[0]); for (const k of [...FXK, 'hn:67,71,76/.3/s', ...[64, 67, 71, 74, 76, 78, 79, 83, 88].map(m => 'ep:' + m), ...TALK]) K.add(k); return [...K];
+  }
+  const api = { SR, BPM, bank, get, score, sing, keys, svf, noise, make, tools: { buf, norm, fill, add, string, saw, envl, hz, rn }, drop() { for (const k in bank) delete bank[k]; } }; return api;
 })();
 if (typeof module !== 'undefined') module.exports = DSP;
