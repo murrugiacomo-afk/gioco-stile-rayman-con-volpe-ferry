@@ -46,7 +46,9 @@ const Save = (() => {
     if (!(o.cp >= 0 || o.book || o.walk || (o.notes || []).length)) return d;
     d.current = OLD_LEVEL;
     d.worlds.funk = cleanWorld(o);
-    d.levels[OLD_LEVEL] = cleanLevel({ ...o, done: o.end });
+    const l = d.levels[OLD_LEVEL] = cleanLevel({ ...o, done: o.end });
+    l.seen.push('intro');
+    if (l.done) l.cp = -1; // finito: si può solo rigiocare da capo
     return d;
   }
 
@@ -88,12 +90,12 @@ const Save = (() => {
     /** Il livello da riprendere con "Continua", o null se non resta niente da finire. */
     toResume() {
       const cur = data.current && Levels.get(data.current);
-      if (cur && !isDone(cur.id)) return cur;
+      if (cur && (!isDone(cur.id) || data.levels[cur.id].cp >= 0)) return cur; // cp >= 0: lo sta rigiocando
       return cur ? Levels.of(cur.world).find(d => !isDone(d.id) && this.isOpen(d.id)) || null : null;
     },
     /** Nuova partita: resta solo quello che il giocatore ha scritto di suo. */
     reset() { data = { ...fresh(), own: data.own }; store(); },
-    /** Rigiocare un livello finito: si riparte dall'inizio, note raccolte e completamento restano. */
-    replay(id) { const l = data.levels[id]; if (l) { l.cp = -1; l.won = 0; } },
+    /** Rigiocare un livello finito: si riparte dall'inizio con i dialoghi; note raccolte e completamento restano. */
+    replay(id) { const l = data.levels[id]; if (l) { l.cp = -1; l.won = 0; l.seen = []; } },
   };
 })();

@@ -84,7 +84,7 @@ const Rules = (() => {
   }
   function reachGoal() {
     G.state = 'win'; G.winT = 1.8;
-    p.vx = 0;
+    p.vx = 0; p.inv = 0;
     if (G.S.walk && !G.F) toggle(true);
     Snd.fx('cp');
     burst(p.x, p.y - 70, 40, HOT, 560);

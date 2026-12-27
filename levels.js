@@ -20,6 +20,8 @@ const Levels = (() => {
     if (defs[def.id]) throw new Error('Livello doppio: ' + def.id);
     if (!def.start || !def.bounds || !def.build) throw new Error('Livello incompleto: ' + def.id);
     if (!def.goal && !def.boss) throw new Error('Livello senza traguardo né boss: ' + def.id);
+    if (def.boss && !def.arena) throw new Error('Boss senza arena: ' + def.id);
+    if (def.finale === 'song' && !def.door) throw new Error('Canzone finale senza porta: ' + def.id);
     defs[def.id] = def;
   }
 
