@@ -11,7 +11,7 @@ const LEVELS = (() => {
       V: (x, y) => pages.push({ x, y, v: pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }),
     });
     const used = [...cps, ...zia, ...pads, ...walls, ...spk]; let n = 0;
-    for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90)) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % 6, i: n++ });
+    for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90) && Math.abs(x - o.door.x) > 215) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % 6, i: n++ });
     const last = solid[solid.length - 1];
     return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
   }
