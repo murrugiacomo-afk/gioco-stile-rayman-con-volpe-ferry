@@ -25,7 +25,7 @@ const mech = { ghosts: [], v: 0, on: [0, 0, 0, 0], rec: [0, 0, 0, 0], bar: 0, ho
 let echo = null, breath = 0;
 
 function spawnWorld() {
-  mech.ghosts = []; mech.v = mech.hold = 0; echo = null; breath = 0; mech.rec = [0, 1, 2, 3].map(i => +(LEVEL.pads || []).some(q => q.i === i && S.cp >= 0 && q.x < LEVEL.cps[S.cp].x)); for (const w of LEVEL.walls || []) w.br = 0; for (const q of LEVEL.plat) { q.rip = 0; q.rt = 0; if (q.k === 'boa' || q.k === 'lift') q.y = q.y0; }
+  mech.ghosts = []; mech.v = mech.hold = 0; echo = null; breath = 0; mech.rec = [0, 1, 2, 3].map(i => +(LEVEL.pads || []).some(q => q.i === i && S.cp >= 0 && q.x < LEVEL.cps[S.cp].x)); for (const w of LEVEL.walls || []) w.br = 0; for (const q of LEVEL.bells || []) { q.t = 9; q.ok = 0; } for (const q of LEVEL.plat) { q.rip = 0; q.rt = 0; if (q.k === 'boa' || q.k === 'lift') q.y = q.y0; }
   foes = LEVEL.foes.map(f => ({ ...f, dir: -1, t: rnd(f.x) * 9, dead: 0 })); waves = []; shocks = []; minis = []; parts = []; pops = []; boss = null; song = null; Snd.S.boss = false; Snd.S.song = null;
 }
 function place() {
@@ -124,7 +124,7 @@ function press(k) {
   key[k] = 1; if (state !== 'play') return;
   if (k === 'jump') p.buf = .13; if (k === 'slap') slap(); if (k === 'walk') toggle();
 }
-function release(k) { key[k] = 0; if (k === 'jump' && p.jumped && p.vy < -280) p.vy *= .45; }
+function release(k) { key[k] = 0; if (k === 'jump' && p.jumped && p.vy < -280 && !p.lift) p.vy *= .45; }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'book') $('bClose').click(); else pause(state === 'play'); return; }
@@ -180,7 +180,7 @@ function step(dt) {
   if (ix) { p.dir = ix; p.vx += ix * acc * dt * (p.vx * ix < 0 ? 1.7 : 1); p.vx = clamp(p.vx, -VX, VX); } else p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx), (p.ground ? 2300 : 900) * dt);
   if (p.ground) p.coy = .1;
   if (p.buf > 0 && p.coy > 0) { if (ID === 'dub' && F && !(p.on && p.on.gh)) echo = { b: beat(), y: p.y, path: [] }; p.vy = -LEVEL.jump; p.buf = p.coy = 0; p.ground = false; p.on = null; p.jumped = true; p.sx = .8; p.sy = 1.22; Snd.fx('jump'); dust(5); }
-  p.glide = !p.ground && key.jump && p.vy > 40 && p.hurt <= 0;
+  p.lift = Math.max(0, (p.lift || 0) - dt); p.glide = !p.ground && key.jump && (p.vy > 40 || p.lift > 0) && p.hurt <= 0;
   p.vy = Math.min(p.vy + LEVEL.g * dt, p.glide ? LEVEL.glide : 1100);
   // orizzontale
   p.x += p.vx * dt; const hw = p.w / 2;
@@ -230,7 +230,7 @@ function step(dt) {
   if (!boss && !S.won && S.walk && p.x > LEVEL.arena.a + 250 && p.ground) { boss = { id: ID, x: LEVEL.arena.b - 170, y: 600, vx: 0, vy: 0, hp: LEVEL.boss.hp, st: 'intro', t: 0, dir: -1, n: 0, fl: 0, sq: 0 }; Snd.S.boss = true; Snd.mix(); say('boss', () => { boss.st = 'idle'; boss.t = 1; }); }
   if (boss) bossStep(dt);
 }
-function breakWall(w) { w.br = .001; Snd.fx(w.k === 'glass' ? 'glass' : 'rip'); shake = 8; addG(6); burst(w.x + w.w / 2, w.y + w.h / 2, 22, w.k === 'glass' ? ['#ffffff', '#bfe8ff', '#ffd890'] : ['#fff6e0', '#f7ef3a', '#ff2f7a'], 480); }
+function breakWall(w) { w.br = .001; Snd.fx(w.k === 'glass' ? 'glass' : w.k === 'gate' ? 'boom' : 'rip'); shake = 8; addG(6); burst(w.x + w.w / 2, w.y + w.h / 2, 22, w.k === 'glass' ? ['#ffffff', '#bfe8ff', '#ffd890'] : ['#fff6e0', '#f7ef3a', '#ff2f7a'], 480); }
 function rules(dt) {
   const b = beat();
   for (const w of LEVEL.walls || []) if (w.br) w.br += dt;
@@ -247,6 +247,14 @@ function rules(dt) {
       else q.a = .75 * clamp((q.e - b) / 1.5, 0, 1);
     }
     mech.ghosts = mech.ghosts.filter(q => (!q.st || b < q.e) && F);
+  }
+  // correnti di basso: chi plana sale, più forte sul battito
+  if (F) for (const v of LEVEL.vents || []) if (key.jump && !p.ground && p.hurt <= 0 && p.x > v.x && p.x < v.x + v.w && p.y < v.y + 10 && p.y > v.y - v.h) { p.vy = Math.max(p.vy - (LEVEL.g + 1300 + pulse() * 900) * dt, Math.min(p.vy, -300)); p.lift = .1; }
+  // gong a coppie: devono suonare insieme, uno lo suoni tu e l'altro la tua eco
+  for (const q of LEVEL.bells || []) {
+    q.t += dt; if (q.ok || !F) continue; const near = (x, y) => Math.abs(x - q.x) < 48 && Math.abs(y - 40 - q.y) < 60;
+    if (q.t > .5 && (near(p.x, p.y) || mech.ghosts.some(z => !z.st && z.n && near(z.gx, z.gy)))) { const o = LEVEL.bells.find(z => z !== q && z.g === q.g); q.t = 0; Snd.fx('gong', q.x < o.x ? 0 : 1); burst(q.x, q.y, 10, HOT, 240);
+      if (o.t < .75) { q.ok = o.ok = 1; pop('Insieme!', (q.x + o.x) / 2, Math.min(q.y, o.y) - 80, HOT[0]); addG(10); for (const w of LEVEL.walls) if (w.g === q.g && !w.br) breakWall(w); } }
   }
   if (ID === 'techno') {
     mech.bar = Math.floor(b / 4) % 4; mech.on = [0, 1, 2, 3].map(i => +(mech.rec[i] && (mech.bar === i || mech.bar === (i + 1) % 4)));
@@ -302,7 +310,7 @@ function hud() {
   if (hint) { g.font = '600 20px Fredoka,sans-serif'; const w = g.measureText(hint).width + 44, y = touch ? H * (H > 900 ? .2 : .3) : H - 44; rr((W - w) / 2, y - 21, w, 42, 21); FS('#1a062acc'); g.fillStyle = '#fff0cc'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(hint, W / 2, y + 1); }
 }
 const HINTS = [[-300, 330, 'Frecce per muoverti', 'Usa le frecce qui sotto'], [330, 640, 'Spazio per saltare', 'Salta sulla cassa'], [1980, 2200, 'X per lo slap di basso: colpisci quando il cerchio pulsa', 'Slap quando il cerchio pulsa'], [2380, 2520, 'Tieni premuto Spazio in aria per planare', 'Tieni premuto Salta per planare'], [2740, 2900, 'Rimbalza sulla cassa a tempo per salire di più', 'Rimbalza a tempo per salire di più'], [3300, 3460, 'Tieni premuto Spazio per planare', 'Tieni premuto Salta per planare'], [4300, 4600, 'C per spegnere il walkman', 'Walkman per spegnere la musica'], [6200, 6360, 'Le piattaforme con gli occhi cambiano ogni due battiti', 'Le piattaforme con gli occhi vanno a tempo']];
-function hints() { hint = ''; if (state !== 'play' || boss) return; if (S.won) { hint = touch ? 'Apri il taccuino per finire la canzone' : 'N per aprire il taccuino e finire la canzone'; return; } for (const h of LEVEL.hints || HINTS) if (p.x > h[0] && p.x < h[1]) { if (h[0] === 4300 && ID === 'funk' && (!F || p.y < 420)) { if (p.y > 420) hint = 'Ora la cassa è vera. Sali!'; continue; } hint = touch ? h[3] : h[2]; } if (!S.walk && p.x > 1380) hint = S.book ? 'Qualcosa brilla su quelle casse' : 'Meglio non partire senza il taccuino'; if (!F && S.walk && !hint && (p.x < 4300 || ID !== 'funk')) hint = touch ? 'Walkman per riaccendere la musica' : 'C per riaccendere la musica'; }
+function hints() { hint = ''; if (state !== 'play' || boss) return; if (S.won) { hint = touch ? 'Apri il taccuino per finire la canzone' : 'N per aprire il taccuino e finire la canzone'; return; } for (const h of LEVEL.hints || HINTS) if (p.x > h[0] && p.x < h[1]) { if (h[4] && LEVEL.bells.some(q => q.g === h[4] && q.ok)) continue; if (h[0] === 4300 && ID === 'funk' && (!F || p.y < 420)) { if (p.y > 420) hint = 'Ora la cassa è vera. Sali!'; continue; } hint = touch ? h[3] : h[2]; } if (!S.walk && p.x > 1380) hint = S.book ? 'Qualcosa brilla su quelle casse' : 'Meglio non partire senza il taccuino'; if (!F && S.walk && !hint && (p.x < 4300 || ID !== 'funk')) hint = touch ? 'Walkman per riaccendere la musica' : 'C per riaccendere la musica'; }
 
 
 let zoom = 1;

@@ -83,6 +83,7 @@ const Snd = (() => {
         acuto() { hit('so:a/86/1.8/7', .7, sfx, t); osc('sine', hz(98), t + .1, .9, .1, { a: .2 }); },
         glass() { hiss(t, .07, 1.3, 3600, 'highpass'); for (let i = 0; i < 12; i++) osc('sine', 1900 + Math.random() * 5200, t + Math.random() ** 2 * .35, .12 + Math.random() * .3, .2); hiss(t + .02, .5, .7, 6200, 'highpass'); },
         rip() { for (let i = 0; i < 7; i++) hiss(t + i * .026 + Math.random() * .012, .07, 1.3 + Math.random() * .7, 1000 + i * 380, 'bandpass', 2600 + i * 500); hiss(t, .3, .7, 2600, 'highpass'); },
+        gong() { [[1, .5, 1.9], [2.02, .3, 1.5], [2.74, .22, 1.1], [3.76, .16, .8], [5.1, .1, .5]].forEach(([k, v, d]) => osc('sine', hz(a ? 59 : 52) * k, t, d, v, { a: .004 })); hiss(t, .05, .5, 1800, 'bandpass'); },
         rec() { osc('square', 440, t, .08, .28, { f: 2400 }); osc('square', 880, t + .09, .16, .28, { f: 3000 }); hit('tk:1', .8, sfx, t); },
         chord() { giri = a0 === undefined ? giri + 1 : a; const V = FX.chord && FX.chord[giri % 3]; if (V) ar(V, .5, .018); hiss(t, .2, .1, 600, 'bandpass', 2400); }, // a = variante 0..2
         echo() { const m = P[2 + (Math.random() * 4 | 0)]; [0, 1, 2].forEach(i => { const q = t + i * SD * 1.5; osc('triangle', hz(m - 12), q, .18, .5 / (i + 1), { to: hz(m - 17), f: 1500 - i * 420 }); hiss(q, .07, .16 / (i + 1), 1500 - i * 350, 'bandpass'); }); }, // la copia-eco di Ferry nel dub

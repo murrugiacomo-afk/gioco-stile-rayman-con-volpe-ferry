@@ -3,24 +3,24 @@
 const LEVELS = (() => {
   LEVEL.verses = VERSES; const L0 = LEVEL;
   function world(id, o, build) {
-    const solid = [], plat = [], notes = [], foes = [], decor = [], spk = [], pages = [], cps = [], walls = [], pads = [], zia = [];
+    const solid = [], plat = [], notes = [], foes = [], decor = [], spk = [], pages = [], cps = [], walls = [], pads = [], zia = [], vents = [], bells = [];
     build({
       G: (x, y, w, h = 1500) => solid.push({ x, y, w, h }), P: (k, x, y, w, q = {}) => plat.push({ k, x, y, w, x0: x, y0: y, ...q }),
       N: (x, y, n = 1, dx = 46, arc = 0) => { for (let i = 0; i < n; i++) notes.push({ x: x + i * dx, y: y - sin(n > 1 ? i / (n - 1) * Math.PI : 0) * arc }); },
       T: (x, y, r) => foes.push({ k: 'tappo', x, y, x0: x, r }), L: (x, y, r) => foes.push({ k: 'labbra', x, y, x0: x, y0: y, r }),
-      V: (x, y) => pages.push({ x, y, v: pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }),
+      V: (x, y) => pages.push({ x, y, v: pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), W: (x, y, w, h) => vents.push({ x, y, w, h }), B: (g, x1, y1, x2, y2, gx, gy, gh) => { bells.push({ x: x1, y: y1, g }, { x: x2, y: y2, g }); walls.push({ k: 'gate', x: gx, y: gy, w: 34, h: gh, br: 0, g }); }, Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }),
     });
-    const used = [...cps, ...zia, ...pads, ...walls, ...spk]; let n = 0;
+    const used = [...cps, ...zia, ...pads, ...walls, ...spk, ...bells, ...vents]; let n = 0;
     for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90) && Math.abs(x - o.door.x) > 215) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % 6, i: n++ });
     const last = solid[solid.length - 1];
-    return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
+    return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, vents, bells, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
   }
   const arena = x => ({ arena: { a: x, b: x + 980, y: 600 }, door: { x: x + 490, y: 600 } });
 
-  const dub = world('dub', { ...arena(7350), g: 1300, jump: 700, glide: 85, run: 350, hot: ['#ffd23c', '#22c46a', '#e2402c', '#fff1cf'],
+  const dub = world('dub', { ...arena(9350), g: 1300, jump: 700, glide: 85, run: 350, hot: ['#ffd23c', '#22c46a', '#e2402c', '#fff1cf'],
     boss: { name: 'Re Rimbombo', hp: 26, v: 900, g: 1300, vx: 330, sv: 330, n: 3, idle: 1.5, echo: .8, seq: 'HTHS', shh: 'Bassi miei!' },
     verses: ['Qui la luna fa da cassa e il mare da rullante', 'ogni passo che facevo torna un po\' più distante', 'Ho chiamato mamma, ha risposto il mare', 'e papà dal fondo che provava a cantare', 'Piano piano, che la fretta affoga', 'chi galleggia arriva, anche con la voga'],
-    hints: [[620, 800, 'Salta sul posto e aspetta: l\'eco ripete il salto e resta lì come un gradino', 'Salta e aspetta: l\'eco fa da gradino'], [1080, 1200, 'Le boe affondano piano: non dormirci sopra', 'Le boe affondano piano'], [2440, 2580, 'Tieni premuto Spazio: qui si plana lontanissimo', 'Tieni premuto Salta: qui si plana lontano']],
+    hints: [[3330, 3930, 'I due gong vanno suonati insieme: uno tu, l\'altro la tua eco', 'Due gong insieme: uno tu, l\'altro la tua eco', 1], [4380, 4640, 'Plana nelle correnti di basso: ti portano su', 'Plana nelle correnti: ti portano su'], [6900, 7260, 'Prima il gong in alto. Poi giù, sotto l\'altro, prima che risponda l\'eco', 'Prima il gong in alto, poi quello in basso', 2], [620, 800, 'Salta sul posto e aspetta: l\'eco ripete il salto e resta lì come un gradino', 'Salta e aspetta: l\'eco fa da gradino'], [1080, 1200, 'Le boe affondano piano: non dormirci sopra', 'Le boe affondano piano'], [2440, 2580, 'Tieni premuto Spazio: qui si plana lontanissimo', 'Tieni premuto Salta: qui si plana lontano']],
     talk: {
       intro: [['Ferry', 'Tutto rallenta... e perché i miei capelli pesano così tanto?'], ['Ferry', 'Baia Bassa. Il mare fa bum. Mamma, papà... papà, papà... chi è che mi rifà il verso?']],
       zia1: [['Zia Vinile', 'Sono arrivata prima io, il tempo qui è molle. Ascolta: ogni salto lascia un\'eco.'], ['Zia Vinile', 'Due battiti dopo, l\'eco salta dove hai saltato tu e resta sospesa. Salici sopra, e il muro diventa un gradino.']],
@@ -28,16 +28,23 @@ const LEVELS = (() => {
       boss: [['Re Rimbombo', 'Chi cammina sul MIO rimbombo... bombo... bombo?'], ['Ferry', 'Una volpe... olpe... olpe. Ridai i bassi alla baia!']],
       won: [['Re Rimbombo', 'Mi sento... leggero... ero... ero...'], ['Ferry', 'Un\'altra pagina, un\'altra porta. Taccuino, piano piano: qui si canta seduti sul ritmo.']],
       end: [['Una voce dal nastro', 'Ferry, siamo passati di qui. Papà ha provato a tuffarsi nel basso. Non chiedere.'], ['Ferry', 'State bene?'], ['Una voce dal nastro', 'Ene... ene... Bene! Il nastro corre, volpino. Seguilo.']] } },
-    ({ G, P, N, T, L, V, C, S, Z }) => {
+    ({ G, P, N, T, L, V, C, S, Z, W, B }) => {
+      // 1. La spiaggia: l'eco come gradino
       G(-900, 600, 1700); C(60, 600); Z(400, 600); N(560, 540, 3); G(800, 310, 360); N(880, 260, 4); C(1060, 310);
+      // 2. Le boe
       P('boa', 1290, 400, 140); P('boa', 1560, 430, 140); P('boa', 1830, 420, 140); N(1330, 330, 2); N(1600, 350, 2); N(1870, 340, 2);
       G(2080, 440, 500); T(2380, 440, 90); V(2240, 130); C(2160, 440); L(2870, 330, 90); N(2660, 330, 9, 50, 60);
-      G(3150, 560, 500); T(3400, 560, 110); G(3650, 270, 260); N(3700, 215, 4); C(3700, 270);
-      P('mov', 4060, 300, 150, { ax: 100 }); P('mov', 4430, 330, 150, { ay: 90 }); N(4090, 240, 3); N(4470, 230, 2);
-      G(4700, 380, 420); T(4950, 380, 80); P('s', 4840, 225, 130); V(4905, 60); C(4760, 380);
-      G(5120, 600, 900); P('speaker', 5280, 540, 120); P('n', 5460, 240, 230); V(5575, 185); N(5480, 190, 2); S(5740, 600); T(5600, 600, 80); C(5880, 600);
-      G(6020, 300, 200); N(6070, 250, 3); P('boa', 6370, 320, 140); P('boa', 6650, 380, 140); L(6560, 180, 80); V(6440, 160);
-      G(6900, 600, 2100); C(6980, 600); Z(7090, 600); N(6960, 520, 4); C(7230, 600); P('boa', 7470, 460, 130); P('boa', 8060, 460, 130);
+      // 3. I due gong: uno lo suona Ferry, l'altro la sua eco
+      G(3150, 560, 1100); T(3330, 560, 50); C(3220, 560); B(1, 3480, 390, 3770, 390, 3960, 130, 430); N(3550, 500, 4, 50); G(4250, 270, 260); N(4300, 215, 4); C(4310, 270);
+      // 4. Le correnti di basso
+      W(4660, 680, 160, 600); N(4740, 420, 1); N(4740, 340, 1); N(4740, 260, 1); N(4740, 180, 1); L(4920, 190, 60); W(5060, 680, 160, 660); N(5140, 300, 1); N(5140, 220, 1); N(5140, 140, 1); V(5140, 20); N(5290, 130, 5, 58, -60);
+      G(5640, 380, 380); T(5860, 380, 80); C(5720, 380);
+      // 5. Il mercato delle casse
+      G(6020, 600, 1500); P('speaker', 6180, 540, 120); P('n', 6360, 240, 230); V(6475, 185); N(6380, 190, 2); S(6640, 600); T(6500, 600, 80); C(6780, 600);
+      P('n', 7090, 440, 150); B(2, 7165, 270, 6990, 430, 7290, 160, 440); G(7520, 300, 200); N(7570, 250, 3); C(7580, 300);
+      // 6. Mare aperto
+      P('boa', 7850, 330, 140); W(8080, 680, 150, 600); N(8155, 330, 1); N(8155, 250, 1); V(8155, 95); L(8320, 210, 70); P('boa', 8420, 360, 140); P('boa', 8680, 400, 140); N(8450, 290, 2); N(8710, 330, 2);
+      G(8950, 600, 2100); C(9030, 600); Z(9130, 600); C(9250, 600); P('boa', 9470, 460, 130); P('boa', 10080, 460, 130);
     });
 
   const punk = world('punk', { ...arena(7050), run: 430, pb: 2, hot: ['#f7ef3a', '#ff2f7a', '#fff6e0', '#22d8c8'],
