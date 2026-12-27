@@ -2,7 +2,7 @@
 /* Il fonico: mette in fila la partitura di dsp.js, la mixa con riverbero, eco e wah, e detta il tempo al gioco. */
 const Snd = (() => {
   let BD = 60 / DSP.BPM, SD = BD / 4; const S = { mode: 'none', level: 0, boss: false, song: null }, bus = {}, bufs = {};
-  let ctx, out, tone, music, sfx, duck, wah, noiseB, revG, delLP, delFB, delOut, U = null, qui = 'funk', off = false, live = [], t0 = 0, step = 0, muted = false, fake = 0; const hz = m => 440 * 2 ** ((m - 69) / 12);
+  let ctx, out, tone, music, sfx, duck, wah, noiseB, revG, delLP, delFB, delOut, U = null, qui = 'funk', off = false, live = [], t0 = 0, step = 0, muted = false, fake = 0, giri = 0; const hz = m => 440 * 2 ** ((m - 69) / 12);
   const G = (v, ...to) => { const g = ctx.createGain(); g.gain.value = v; to.forEach(t => g.connect(t)); return g; };
   function init() {
     if (ctx) { ctx.resume(); return; }
@@ -27,8 +27,15 @@ const Snd = (() => {
   }
   const smp = k => { if (bufs[k]) return bufs[k]; const d = DSP.get(k), b = ctx.createBuffer(1, d.length, d.sr || DSP.SR); b.getChannelData(0).set(d); DSP.bank[k] = b.getChannelData(0); DSP.bank[k].sr = d.sr; return bufs[k] = b; }; // un'unica copia in memoria
   function hit(k, v, b, t) { const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = smp(k); g.gain.value = v; n.connect(g).connect(b); const T = Math.max(t, ctx.currentTime); n.start(T); if (b !== sfx) { live.push({ n, g, t: T }); n.onended = () => { live = live.filter(z => z.n !== n); }; } }
+  // Il brano comincia quando comincia il mondo (o il boss), sempre in fase con le battute del gioco; dopo il finale cantato resta sul tema.
+  let base = 0, era = '';
+  function brano(i) {
+    if (S.mode !== 'sad' && S.mode !== qui) { era = ''; return []; } if (!U) return DSP.score(i, S);
+    const ora = S.mode + (S.boss ? '!' : '') + (S.song != null ? '#' : ''); if (ora !== era) { const f = i & -16; base = era === S.mode + '#' ? f - (DSP.tunes[qui].festa + 1) * 16 : f; era = ora; }
+    return DSP.score(S.song != null ? i : i - base, S);
+  }
   function play(i, t) {
-    for (const [k, v, b, dt] of DSP.score(i, S)) { const T = t + dt; hit(k, v, b === 'gtr' ? bus.gtrIn : bus[b], T); if (U && U.duck) { if (k === U.duck[0] && v > .6) { const D = Math.max(T, ctx.currentTime); duck.gain.setValueAtTime(U.duck[1], D); duck.gain.linearRampToValueAtTime(1, D + U.duck[2]); } } else if (k === 'kick' && v > .6) { duck.gain.setValueAtTime(.66, Math.max(T, ctx.currentTime)); duck.gain.linearRampToValueAtTime(1, Math.max(T, ctx.currentTime) + .16); } }
+    for (const [k, v, b, dt] of brano(i)) { const T = t + dt; hit(k, v, b === 'gtr' ? bus.gtrIn : bus[b], T); if (U && U.duck) { if (k === U.duck[0] && v > .6) { const D = Math.max(T, ctx.currentTime); duck.gain.setValueAtTime(U.duck[1], D); duck.gain.linearRampToValueAtTime(1, D + U.duck[2]); } } else if (k === 'kick' && v > .6) { duck.gain.setValueAtTime(.66, Math.max(T, ctx.currentTime)); duck.gain.linearRampToValueAtTime(1, Math.max(T, ctx.currentTime) + .16); } }
     if (!U) wah.frequency.setTargetAtTime([650, 1500, 2300, 1100][(i * 3 + (i >> 4)) % 4], t, .03);
   }
   function tick() { if (!ctx || ctx.state !== 'running') return; const now = ctx.currentTime; if (t0 + step * SD < now - .2) step = Math.ceil((now - t0) / SD); while (t0 + step * SD < now + .16) { play(step, t0 + step * SD); step++; } }
@@ -45,7 +52,7 @@ const Snd = (() => {
     get BD() { return BD; }, S, init,
     /* Cambia mondo: nuovo tempo, banco del mondo, e il brano riparte dalla prima battuta. Le note già in coda del brano vecchio si spengono. */
     tempo(id) {
-      const T = DSP.tunes && DSP.tunes[id], nuovo = id !== qui; qui = id; U = T ? T.mix : null; BD = 60 / (T ? T.bpm : DSP.BPM); SD = BD / 4; fake = 0; step = 0; if (nuovo) for (const k in bufs) delete bufs[k];
+      const T = DSP.tunes && DSP.tunes[id], nuovo = id !== qui; qui = id; U = T ? T.mix : null; BD = 60 / (T ? T.bpm : DSP.BPM); SD = BD / 4; fake = 0; step = 0; base = 0; era = ''; if (nuovo) for (const k in bufs) delete bufs[k];
       if (!ctx) return; const c = ctx.currentTime, C = c + .06; t0 = c + .16;
       for (const z of live) { if (z.t < c + .01) { z.g.gain.cancelScheduledValues(c); z.g.gain.setValueAtTime(z.g.gain.value, c); z.g.gain.linearRampToValueAtTime(0, C); z.n.stop(C + .01); } else { z.g.gain.cancelScheduledValues(c); z.g.gain.value = 0; z.n.stop(z.t + .001); } }
       duck.gain.cancelScheduledValues(c); duck.gain.setValueAtTime(1, c); banco();
@@ -60,7 +67,7 @@ const Snd = (() => {
     sing(line, v, b0) { if (ctx) for (const n of DSP.sing(line, v, S.mode)) hit(n.k, .95, bus.vox, t0 + (b0 + n.t) * BD); },
     pause(p) { if (ctx) p ? ctx.suspend() : ctx.resume(); },
     mute() { muted = !muted; if (ctx) Snd.vol.gain.value = muted ? 0 : .9; return muted; },
-    fx(n, a = 0) {
+    fx(n, a0) { const a = a0 || 0;
       if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, W = DSP.tunes && DSP.tunes[qui], P = W ? W.fx : [76, 79, 81, 83, 86, 88, 91, 93, 95, 98, 100], FX = W && W.sfx || {}, ar = (L, v, d) => L.forEach((k, i) => hit(k, v, sfx, t + i * d));
       ({
         jump() { osc('sine', 210, t, .17, .45, { to: 560 }); hiss(t, .09, .13, 1400, 'bandpass', 3000); },
@@ -73,12 +80,12 @@ const Snd = (() => {
         on() { hit('gx:0', 1, sfx, t); osc('sawtooth', 70, t + .03, .55, .3, { to: 640, f: 300, f2: 6000, q: 4 }); hiss(t + .05, .5, .22, 400, 'bandpass', 7000); hit('crash', .5, sfx, t + .1); },
         off() { hit('gx:1', 1, sfx, t); osc('sawtooth', 420, t + .02, .45, .3, { to: 34, f: 2600, f2: 120, q: 3 }); },
         cp() { if (FX.page) { ar(FX.page.slice(0, 4), .5, .08); hit(FX.cp, .6, sfx, t + .32); return; } ['64', '67', '71', '76'].forEach((m, i) => hit('ep:' + (+m + 12), .5, sfx, t + i * .07)); hit('hn:67,71,76/.3/s', .5, sfx, t + .28); },
-        acuto() { hit('so:a/86/1.8/7', .95, sfx, t); osc('sine', hz(98), t + .1, .9, .1, { a: .2 }); },
-        glass() { hiss(t, .05, .8, 3600, 'highpass'); for (let i = 0; i < 12; i++) osc('sine', 1900 + Math.random() * 5200, t + Math.random() ** 2 * .35, .12 + Math.random() * .3, .13); hiss(t + .02, .45, .4, 6200, 'highpass'); },
-        rip() { for (let i = 0; i < 7; i++) hiss(t + i * .026 + Math.random() * .012, .05, .5 + Math.random() * .3, 1100 + i * 420, 'bandpass', 2600 + i * 500); hiss(t, .24, .25, 3000, 'highpass'); },
-        rec() { osc('square', 440, t, .08, .16, { f: 2400 }); osc('square', 880, t + .09, .14, .16, { f: 3000 }); hit('tk:1', .5, sfx, t); },
-        chord() { const V = FX.chord && FX.chord[(a % 3 + 3) % 3]; if (V) ar(V, .5, .018); hiss(t, .2, .1, 600, 'bandpass', 2400); }, // a = variante 0..2
-        echo() { const m = P[2 + (Math.random() * 4 | 0)]; [0, 1, 2].forEach(i => { const q = t + i * SD * 1.5; osc('triangle', hz(m - 12), q, .16, .3 / (i + 1), { to: hz(m - 17), f: 1500 - i * 420 }); hiss(q, .07, .16 / (i + 1), 1500 - i * 350, 'bandpass'); }); }, // la copia-eco di Ferry nel dub
+        acuto() { hit('so:a/86/1.8/7', .7, sfx, t); osc('sine', hz(98), t + .1, .9, .1, { a: .2 }); },
+        glass() { hiss(t, .07, 1.3, 3600, 'highpass'); for (let i = 0; i < 12; i++) osc('sine', 1900 + Math.random() * 5200, t + Math.random() ** 2 * .35, .12 + Math.random() * .3, .2); hiss(t + .02, .5, .7, 6200, 'highpass'); },
+        rip() { for (let i = 0; i < 7; i++) hiss(t + i * .026 + Math.random() * .012, .07, 1.3 + Math.random() * .7, 1000 + i * 380, 'bandpass', 2600 + i * 500); hiss(t, .3, .7, 2600, 'highpass'); },
+        rec() { osc('square', 440, t, .08, .28, { f: 2400 }); osc('square', 880, t + .09, .16, .28, { f: 3000 }); hit('tk:1', .8, sfx, t); },
+        chord() { giri = a0 === undefined ? giri + 1 : a; const V = FX.chord && FX.chord[giri % 3]; if (V) ar(V, .5, .018); hiss(t, .2, .1, 600, 'bandpass', 2400); }, // a = variante 0..2
+        echo() { const m = P[2 + (Math.random() * 4 | 0)]; [0, 1, 2].forEach(i => { const q = t + i * SD * 1.5; osc('triangle', hz(m - 12), q, .18, .5 / (i + 1), { to: hz(m - 17), f: 1500 - i * 420 }); hiss(q, .07, .16 / (i + 1), 1500 - i * 350, 'bandpass'); }); }, // la copia-eco di Ferry nel dub
         boom() { osc('sine', 100, t, .6, 1, { to: 26 }); hiss(t, .4, .8, 500, 'lowpass', 60); },
         shh() { hiss(t, .8, .7, 5200, 'highpass'); },
         talk() { const v = 'aeiou'[Math.random() * 5 | 0]; hit(`vox:${v}/${a ? 38 : 57 + (Math.random() * 3 | 0) * 2}/0.08/`, .22, sfx, t); },

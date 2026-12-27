@@ -50,7 +50,7 @@ const TUNES = (() => {
 
   Object.assign(make, {
     /* DUB */
-    dbs(a) { const [m, l] = A(a), f = hz(+m), x = vc(buf(+l), 'dolce', f, { sc: .35, st: .02 }); add(x, fill(+l, t => sin(TP * f * t)), .5); const y = fl(dist(x, 2.6), t => 420 + 700 * exp(-t * 14), .9); return norm(env(y, .006, .5, .72, .045), .9); },
+    dbs(a) { const [m, l] = A(a), f = hz(+m), x = vc(buf(+l), 'dolce', f, { sc: .35, st: .02 }); add(x, fill(+l, t => sin(TP * f * t)), .5); const y = fl(dist(x, 2.6), t => 620 + 700 * exp(-t * 14), .9); return norm(env(y, .006, .5, .72, .045), .9); },
     kd() { let p = 0; const x = fill(.42, t => { p += TP * (46 + 95 * exp(-t * 38)) / SR; return soft(sin(p) * 1.5 * exp(-t * 8)); }); return norm(add(x, fl(nz(.012), 2300, .8, 'bp'), .5)); },
     rim() { return norm(add(modes(.1, [[1710, 1, 60], [930, .7, 70], [2650, .35, 95]]), dec(fl(nz(.02), 3200, 1, 'bp'), 200), .6), .7); },
     tb(k) { const f = { h: 410, m: 305, l: 228 }[k], x = modes(.42, [[f, 1, 9], [f * 1.52, .55, 12], [f * 2.12, .4, 15], [f * 2.7, .25, 20], [f * 3.4, .16, 26]]); return norm(add(x, dec(fl(nz(.05), 3600, .9, 'bp'), 70), .7), .7); },
@@ -64,7 +64,7 @@ const TUNES = (() => {
     /* PUNK */
     gd(a) { // muro di chitarra: due corde doppie, distorsione, cassa da 4 coni
       const [r, l, mu] = A(a), L = +l, m = +mu === 1, x = ens(buf(L), 'saw', [+r, +r + 7, +r + 12], [-5, 6], { g: .3 }); add(x, dec(nz(.012), 260), .8); if (m) dec(x, 11);
-      let y = dist(fl(x, 110, .7, 'hp'), 11); y = fl(fl(y, m ? t => 1100 + 2600 * exp(-t * 34) : 4700, .75), 5200, .7); peak(y, 2300, 1.3, .55); y = fl(y, 125, .8, 'hp'); return norm(env(y, .002, m ? .05 : .9, m ? .12 : .74, .025), .62); },
+      let y = dist(fl(x, 110, .7, 'hp'), 11); y = fl(fl(y, m ? t => 1100 + 2600 * exp(-t * 34) : 6200, .75), 6800, .7); peak(y, 2500, 1.2, .7); y = fl(y, 125, .8, 'hp'); return norm(env(y, .002, m ? .05 : .9, m ? .12 : .74, .025), .62); },
     ol(a) { const [m, l] = A(a), L = +l, f = hz(+m), o = { sc: -.8, st: .025, vib: .22, vr: 5.8, vt: .16 }, x = vc(vc(buf(L), 'saw', f, o), 'saw', f / 2, { ...o, g: .8 }); add(x, dec(nz(.01), 300), .4); let y = dist(x, 5); y = peak(fl(fl(y, 3600, .8), 5000, .7), 1500, 1.4, .6); return norm(env(fl(y, 260, .7, 'hp'), .004, .6, .8, .035), .6); },
     pb(m) { const f = hz(+m), x = corda(f, .34, { n: 34, d: 3, dn: .8, pick: .13, tilt: .42, inh: 3e-5 }); add(x, dec(fl(nz(.02), 2600, 1.1, 'bp'), 150), 1.6); add(x, fill(.34, t => sin(TP * f * t)), .35); peak(x, 900, 1.2, .7); return norm(env(dist(x, .9), .001, .5, .75, .03), .9); },
     gv(a) { const [v, m, l] = A(a), L = +l, f = hz(+m), x = buf(L); for (const [d, t] of [[0, 0], [.16, .012], [-.17, .02], [.07, .03], [-12.08, .008], [-11.95, .024]]) vc(x, 'glot', f * 2 ** (d / 12), { at: t, sc: -1.6, st: .035, cade: L > .25 ? .4 : 1 }); add(x, nz(L), .22); return norm(env(dist(bocca(x, v, f, { body: .1, open: 1 }), 2.2), .014, .3, .8, .07), .7); },
@@ -150,8 +150,8 @@ const TUNES = (() => {
       MX = seq('r/4 76/2 r/2 77/2 76/2 71/4 | r/4 77/2 r/2 72/6 r/2 | r/4 76/2 r/2 79/2 76/2 71/4 | r/2 75/2 78/2 81/2 78/4 r/4');
     const FORM = 'IABDSCNA', FL = ['h.hhm.m.l.l.', 'hhh.mmm.l.ll', 'h..h..m..m.l', 'hmlhmlhml.l.'];
     return {
-      bpm: 74, vb: 8, len: 64, fx: [64, 67, 69, 71, 74, 76, 79, 81, 83, 86, 88], lay: ['', 'Entra l\'organo', 'Entra la melodica', 'Massima vibrazione'], sfx: { slap: [['sk:64,67,71', 'sk:66,71,74', 'sk:64,69,72'], ['tb:h', 'tb:l']], page: [64, 67, 71, 74, 76, 79].map(m => `ml:${m}/.2`), cp: 'sax:59,64,67/.55' }, voce: 'd',
-      mix: { g: 1.08, drum: 1.02, bass: .58, keys: 1.85, gtr: 1.6, horn: 1.35, lead: 1.35, echo: 1.35, pad: 1.4, vox: .82, pan: { keys: -.5, gtr: .55, horn: -.06, lead: .4 }, send: { horn: .3, lead: .3, vox: .3 }, eco: [3, .66, 1750], duck: ['kd', .8, .12] },
+      bpm: 74, vb: 8, len: 64, fx: [64, 67, 69, 71, 74, 76, 79, 81, 83, 86, 88], lay: ['', 'Entra l\'organo', 'Entra la melodica', 'Massima vibrazione'], sfx: { slap: [['sk:64,67,71', 'sk:66,71,74', 'sk:64,69,72'], ['tb:h', 'tb:l']], page: [64, 67, 71, 74, 76, 79].map(m => `ml:${m}/.2`), cp: 'sax:59,64,67/.55' }, festa: 16, voce: 'd',
+      mix: { g: 1.08, drum: 1.02, bass: .58, keys: 1.85, gtr: 1.6, horn: 1.35, lead: 1.9, echo: 1.35, pad: 1.4, vox: .82, pan: { keys: -.5, gtr: .55, horn: -.06, lead: .4 }, send: { horn: .3, lead: .3, vox: .3 }, eco: [3, .66, 1750], duck: ['kd', .8, .12] },
       sc: [[64, 67, 69, 71, 71, 69, 67, 64, 67, 69, 67, 64, 62, 64], [69, 69, 72, 71, 69, 67, 69, 72, 76, 74, 71, 69, 66, 66], [67, 72, 76, 74, 72, 71, 72, 76, 79, 78, 76, 74, 71, 74], [76, 74, 71, 69, 67, 69, 71, 74, 76, 74, 71, 69, 66, 64]],
       conta(k, s, E) { if (s % 4 === 0) E('rim', .7, 'drum'); if (k > -9 && s > 9) E(s % 2 ? 'tb:l' : 'tb:h', .4, 'drum'); },
       score(k, S, E) {
@@ -191,8 +191,8 @@ const TUNES = (() => {
     const MR = seq('r/4 76/2 78/2 80/2 78/2 76/2 80/2');
     const FORM = 'IVPCVPCBSPCF', KV = pat('K...S...K.K.S...'), KV2 = pat('K...S.K.K.K.S...'), KC = pat('K...S...KK..S.K.'), KX = pat('K..KS..KK..KS.K.'), SCP = [9, 11, 1, 2, 4, 6, 8], grado = (n, d, tr) => { do n += d; while (!SCP.includes((n - tr + 120) % 12)); return n; };
     return {
-      bpm: 176, vb: 16, len: 96, fx: [69, 71, 73, 76, 78, 81, 83, 85, 88, 90, 93], lay: ['', 'Seconda chitarra', 'Entra il coro', 'Pogo totale'], sfx: { slap: [['gd:45/.28/0', 'gd:50/.28/0', 'gd:52/.28/0'], ['gv:e/64/.14', 'snare']], page: [69, 73, 76, 78, 81, 85].map(m => `ol:${m}/.14`), cp: 'gv:e/64/.28' }, voce: 'p',
-      mix: { g: .74, drum: 1.02, bass: .66, keys: .95, gtr: .85, horn: 1.15, lead: 1.1, vox: .85, pan: { keys: -.62, gtr: .62, horn: 0, lead: .12 }, send: {}, eco: [2, .3, 2400] },
+      bpm: 176, vb: 16, len: 96, fx: [69, 71, 73, 76, 78, 81, 83, 85, 88, 90, 93], lay: ['', 'Seconda chitarra', 'Entra il coro', 'Pogo totale'], sfx: { slap: [['gd:45/.28/0', 'gd:50/.28/0', 'gd:52/.28/0'], ['gv:e/64/.14', 'snare']], page: [69, 73, 76, 78, 81, 85].map(m => `ol:${m}/.14`), cp: 'gv:e/64/.28' }, festa: 88, voce: 'p',
+      mix: { g: .64, drum: 1.02, bass: .68, keys: 1.75, gtr: 1.6, horn: .95, lead: 1.35, vox: .85, pan: { keys: -.62, gtr: .62, horn: 0, lead: .12 }, send: {}, eco: [2, .3, 2400] },
       sc: [[69, 69, 69, 73, 76, 74, 74, 78, 74, 76, 73, 71, 73, 76], [78, 78, 78, 76, 74, 73, 73, 76, 73, 74, 74, 73, 71, 71], [73, 73, 73, 71, 69, 69, 69, 74, 69, 69, 71, 73, 73, 76], [78, 78, 78, 81, 78, 76, 76, 80, 76, 76, 74, 73, 71, 69]],
       conta(k, s, E) { if (s % 4 === 0) E('stk', .9, 'drum'); if (k > -9 && s % 2 === 0) E('snare', .5, 'drum'); },
       score(k, S, E) {
@@ -252,8 +252,8 @@ const TUNES = (() => {
     const MX = seq('62/2 63/2 r/2 68/2 r/2 67/4 r/2 | 63/2 64/2 r/2 69/2 r/2 67/4 r/2 | 62/2 63/2 r/2 68/2 r/2 72/4 r/2 | 73/2 r/2 72/2 r/2 70/2 r/2 67/4');
     const CP = ['..x.....x...', 'x.....x.....', '......x....x', '..x...x.....', 'x....x......', '....x......x', '..x........x', 'x.........x.'].map(t => [...t]), DL = ['x..xx.x.xx.x', 'xxx...xxx.x.', 'x.xx.xx.xx.x', 'xxxxxxx.x.x.'];
     return {
-      bpm: 138, vb: 8, len: 128, fx: [69, 72, 74, 77, 79, 81, 84, 86, 89, 91, 93], lay: ['', 'Entra il piano', 'Entra la tromba', 'Il locale è in piedi'], sfx: { slap: [[69, 74, 77, 72].map(m => `tp:${m}/.2`), ['sax:57,62,65/.14', 'br:s']], page: [62, 65, 69, 72, 76, 81].map(m => `pn:${m}/1/.7`), cp: 'sax:57,62,65/.55', chord: [[53, 57, 60, 67], [53, 58, 62, 69], [55, 61, 65, 70]].map(v => v.map(m => `pn:${m}/1/.7`)) }, voce: 'j',
-      mix: { g: 1.46, drum: 1.12, bass: .92, keys: 1.1, gtr: 1.2, horn: 1.1, lead: .95, vox: .62, pan: { keys: -.42, gtr: -.42, horn: .22, lead: .6 }, send: { horn: .05 }, eco: [3, .3, 1900] },
+      bpm: 138, vb: 8, len: 128, fx: [69, 72, 74, 77, 79, 81, 84, 86, 89, 91, 93], lay: ['', 'Entra il piano', 'Entra la tromba', 'Il locale è in piedi'], sfx: { slap: [[69, 74, 77, 72].map(m => `tp:${m}/.2`), ['sax:57,62,65/.14', 'br:s']], page: [62, 65, 69, 72, 76, 81].map(m => `pn:${m}/1/.7`), cp: 'sax:57,62,65/.55', chord: [[53, 57, 60, 67], [53, 58, 62, 69], [55, 61, 65, 70]].map(v => v.map(m => `pn:${m}/1/.7`)) }, festa: 24, voce: 'j',
+      mix: { g: 1.62, drum: 1.12, bass: .8, keys: 1.3, gtr: 1.45, horn: 1.1, lead: .95, vox: .62, pan: { keys: -.42, gtr: -.42, horn: .22, lead: .6 }, send: { horn: .05 }, eco: [3, .3, 1900] },
       sc: [[69, 74, 72, 69, 65, 69, 74, 77, 76, 74, 70, 69, 70, 67], [70, 74, 77, 74, 70, 72, 76, 74, 70, 69, 72, 76, 72, 69], [72, 75, 79, 77, 75, 74, 77, 79, 77, 75, 74, 70, 67, 70], [76, 74, 70, 67, 70, 73, 76, 77, 76, 74, 72, 69, 65, 62]],
       conta(k, s, E) { if (s % 8 === 4 || k > -17 && s % 4 === 0) E('tk:0', .5, 'drum'); if (s % 4 === 0) E('rd:0', .3, 'drum'); },
       score(k, S, E) {
@@ -289,8 +289,8 @@ const TUNES = (() => {
     const HK = seq('76/3 79/3 76/4 74/2 71/4 | 72/3 71/3 69/6 r/4 | 76/3 79/3 76/4 72/2 69/4 | 72/3 74/3 76/6 r/4 | 74/3 79/3 74/4 71/2 74/4 | 76/3 74/3 71/6 r/4 | 71/3 74/3 79/4 78/2 74/4 | 71/6 r/2 67/2 69/2 71/4'), HK2 = seq('81/3 79/3 76/4 77/2 74/4 | 76/3 74/3 72/6 r/4 | 79/3 76/3 72/4 74/2 71/4 | 72/3 71/3 69/6 r/4 | 76/3 72/3 69/4 72/2 76/4 | 79/3 77/3 76/6 r/4 | 74/3 71/3 74/4 76/2 79/4 | 81/6 r/2 79/2 76/2 74/4');
     const ST = [pat('...x..x...x.....'), pat('...x..x.....x..x'), pat('x..x..x...x..x..')], SEZ = 'iiaabbccddddeefgddddhhhh'; // una lettera ogni 4 battute
     return {
-      bpm: 126, vb: 8, len: 96, fx: [69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93], lay: ['', 'Si apre il filtro', 'Entra l\'arpeggio', 'Tutte le macchine accese'], sfx: { slap: [['ac:45/5/1/0', 'ac:57/5/1/0', 'ac:48/5/1/0'], ['clap', 'zap:0']], page: [69, 72, 76, 79, 83, 88].map(m => 'ar:' + m), cp: 'cst:57,60,64,67,74/4' }, voce: 't',
-      mix: { g: 1.12, drum: .92, bass: .5, keys: 1.35, gtr: 1.6, horn: 1.75, lead: 1.35, pad: 1.7, echo: 1.2, vox: .82, pan: { keys: .08, gtr: -.55, horn: .65, lead: -.06 }, send: { gtr: .16, lead: .22, horn: .2 }, eco: [3, .5, 3000], duck: ['k9', .5, .24] },
+      bpm: 126, vb: 8, len: 96, fx: [69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93], lay: ['', 'Si apre il filtro', 'Entra l\'arpeggio', 'Tutte le macchine accese'], sfx: { slap: [['ac:45/5/1/0', 'ac:57/5/1/0', 'ac:48/5/1/0'], ['clap', 'zap:0']], page: [69, 72, 76, 79, 83, 88].map(m => 'ar:' + m), cp: 'cst:57,60,64,67,74/4' }, festa: 64, voce: 't',
+      mix: { g: 1.06, drum: .92, bass: .5, keys: 1.85, gtr: 1.7, horn: 1.3, lead: 1.35, pad: 1.7, echo: 1.2, vox: .82, pan: { keys: .08, gtr: -.55, horn: .65, lead: -.06 }, send: { gtr: .16, lead: .22, horn: .2 }, eco: [3, .5, 3000], duck: ['k9', .5, .24] },
       sc: [[69, 69, 72, 69, 69, 76, 74, 72, 69, 69, 72, 74, 72, 69], [69, 69, 72, 69, 69, 76, 74, 72, 69, 69, 72, 71, 69, 72], [71, 71, 74, 71, 71, 76, 74, 71, 69, 71, 74, 76, 74, 71], [71, 71, 74, 71, 67, 71, 74, 78, 76, 74, 71, 69, 67, 71]],
       conta(k, s, E) { if (s % 4 === 0) E('k9', .9, 'drum'); if (k > -9 && s % 2 === 0) E('clap', .4, 'drum'); },
       score(k, S, E) {
@@ -332,13 +332,13 @@ const TUNES = (() => {
     const MX = seq('r/2 74/1 75/1 74/2 70/2 67/4 r/4 | r/2 75/1 77/1 75/2 72/2 68/4 r/4 | r/2 78/1 79/1 78/2 75/2 72/4 r/4 | r/2 81/1 82/1 81/2 78/2 74/4 r/4');
     const VOC = 'aeaoaaoa', FORM = 'AARRLLTF', CB = pat('x.....x...x.....');
     return {
-      bpm: 104, vb: 8, len: 128, fx: [67, 70, 72, 74, 77, 79, 82, 84, 86, 89, 91], lay: ['', 'Entrano gli archi', 'Entrano gli ottoni', 'Tutto il coro in piedi'], sfx: { slap: [[74, 79, 82].map(m => `so:a/${m}/.28/0`), ['ot:67,70,74/.14', 'tm:43']], page: [67, 70, 74, 79, 82, 86].map(m => 'pz:' + m), cp: 'ot:67,70,74/.4' }, voce: 'o',
-      mix: { g: 1.42, drum: .82, bass: 1.1, keys: 1.3, gtr: 1.35, horn: 1.1, lead: 1.4, pad: 1.5, vox: .78, pan: { keys: -.4, gtr: .5, horn: .45, lead: -.15 }, rev: 1.35, send: {}, eco: [2, .15, 1500] },
+      bpm: 104, vb: 8, len: 128, fx: [67, 70, 72, 74, 77, 79, 82, 84, 86, 89, 91], lay: ['', 'Entrano gli archi', 'Entrano gli ottoni', 'Tutto il coro in piedi'], sfx: { slap: [[74, 79, 82].map(m => `so:a/${m}/.28/0`), ['ot:67,70,74/.14', 'tm:43']], page: [67, 70, 74, 79, 82, 86].map(m => 'pz:' + m), cp: 'ot:67,70,74/.4' }, festa: 56, voce: 'o',
+      mix: { g: 1.36, drum: .82, bass: 1.1, keys: 1.7, gtr: 1.8, horn: 1.15, lead: 1.25, pad: 1.8, vox: .58, pan: { keys: -.4, gtr: .5, horn: .45, lead: -.15 }, rev: 1.35, send: {}, eco: [2, .15, 1500] },
       sc: [[67, 70, 74, 74, 72, 70, 69, 70, 74, 72, 69, 66, 69, 74], [70, 75, 79, 77, 75, 74, 75, 79, 77, 77, 74, 70, 72, 70], [72, 75, 79, 79, 77, 75, 74, 75, 79, 79, 74, 70, 72, 74], [74, 78, 81, 79, 78, 75, 74, 78, 81, 79, 82, 79, 78, 79]],
       conta(k, s, E) { if (s % 4 === 0) E('pz:' + (s % 8 ? 50 : 43), .8, 'bass'); if (k > -9 && s > 7) E('tm:38', .12 + s * .025, 'drum'); },
       score(k, S, E) {
         const song = S.song != null, coda = song && k >= 128, boss = S.boss && !song, s = k & 15, bar = k >> 4, L = S.level, b = bar % 8, z = boss ? 'X' : coda ? 'F' : song ? 'V' : FORM[(bar >> 3) % 8], b16 = bar % 16, giro = (bar >> 6) & 1, tr = z === 'R' ? b16 >> 2 : 0, e = s % 2 === 0;
-        const pr = { A: PA, R: PR, L: PL, T: PT, F: PF, X: PX, V: PS }[z], C = K[pick(pr, bar)[0]], alto = z === 'T' || z === 'F' || z === 'X' || z === 'R' && tr === 3, cre = z === 'R' ? .45 + (b16 * 16 + s) / 256 * .55 : z === 'T' || z === 'X' ? .75 + .25 * (b * 16 + s) / 128 : z === 'F' ? 1 : .72, bs = z === 'L' ? BL[b16] : C[0], Q = C[4];
+        const pr = { A: PA, R: PR, L: PL, T: PT, F: PF, X: PX, V: PS }[z], C = K[pick(pr, bar)[0]], alto = z === 'T' || z === 'F' || z === 'X' || z === 'R' && tr === 3, cre = z === 'R' ? .52 + (b16 * 16 + s) / 256 * .48 : z === 'T' || z === 'X' ? .75 + .25 * (b * 16 + s) / 128 : z === 'F' ? 1 : .82, bs = z === 'L' ? BL[b16] : C[0], Q = C[4];
         // bassi e pizzicati
         if (z === 'L' || z === 'V') { if (s === 0) E('pz:' + (bs + (bs < 36 ? 12 : 0)), .8, 'bass'); if (z === 'L' && s === 0) E(`vs:${bs + 12}/2.3`, .42, 'bass'); if (z === 'V' && s === 8) E('pz:' + (bs + (bs < 36 ? 19 : 7)), .7, 'bass'); if (e && s) { const V = N(C[2]), m = V[[0, 1, 2, 3, 2, 3, 2, 1][s / 2]]; E('pz:' + (m + 12), s % 4 ? .24 : .32, 'keys'); } if (s === 0) E(`vs:${C[2]}/2.3`, z === 'L' ? .34 + .1 * sin(b16 / 15 * Math.PI) : .34, 'pad'); }
         else { if (s % 4 === 0) E('pz:' + (bs + (s % 8 ? bs > 33 ? 7 : 19 : 12)), s ? .66 : .84, 'bass'); if (alto && s % 8 === 0) E(`vs:${bs + 12}/1.35`, .6 * cre, 'bass'); if (s % 4 === 2) E(`sx:${C[1]}/.14`, .5 * cre + .1, 'keys'); if (alto || L > 0 && tr > 1) { if (s % 4 !== 2) E(`sx:${C[1]}/.09`, (s % 4 ? .28 : .4) * cre, 'gtr'); } else if (s % 8 === 6 || s % 8 === 7) E(`sx:${C[1]}/.09`, .3 * cre, 'gtr'); }

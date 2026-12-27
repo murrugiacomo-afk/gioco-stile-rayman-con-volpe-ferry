@@ -153,7 +153,7 @@ function toggle(force) {
 }
 function slap() {
   if (!S.walk || p.cd > 0 || p.hurt > 0) return; if (!F) { pop('Senza musica niente slap', p.x, p.y - 140); p.cd = .5; return; }
-  if (ID === 'jazz') { mech.v = (mech.v + 1) % 3; Snd.fx('chord'); }
+  if (ID === 'jazz') { mech.v = (mech.v + 1) % 3; Snd.fx('chord', mech.v); }
   const b = onBeat(); p.slap = .16; p.cd = .27; Snd.fx('slap', b); waves.push({ x: p.x + p.dir * 30, y: p.y - 50, dir: p.dir, t: 0, big: b, hit: [] });
   if (b) { addG(5); pop('A tempo!', p.x + p.dir * 40, p.y - 130, '#ffc21f'); }
 }
