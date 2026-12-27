@@ -1,17 +1,17 @@
 'use strict';
 /* Modelli: Ferry, i nemici, gli abitanti. x = avanti, y = su, z = verso chi guarda. */
 let MATS = {};
-function makeMats() {
-  const std = (o, u) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); Object.assign(m.userData, u); return m; }, st = TEX.stone(), br = TEX.brick(), wo = TEX.wood(), ro = TEX.roof(), fo = TEX.foam(), vy = TEX.vinyl();
+function makeMats(GT) {
+  const std = (o, u) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); Object.assign(m.userData, u); return m; }, { stone: st, brick: br, wood: wo, roof: ro, foam: fo } = GT, vy = TEX.vinyl();
   const nz = v => new THREE.Vector2(v, v);
   MATS = {
-    stone: std({ ...st, roughness: 1, normalScale: nz(1.1) }), brick: std({ ...br, roughness: 1, normalScale: nz(1.3) }), roof: std({ ...ro, roughness: .95, normalScale: nz(1.4) }), wood: std({ ...wo, roughness: .85, normalScale: nz(1.1) }), foam: std({ ...fo, roughness: 1, normalScale: nz(.7) }),
-    metal: std({ metalness: .9, roughness: .42, roughnessMap: st.roughnessMap }), gold: std({ metalness: 1, roughness: .3, color: '#ffc45a' }), plain: std({ roughness: .75 }), gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: 1, clearcoatRoughness: .12 }),
+    stone: weather(std({ ...st, roughness: 1, normalScale: nz(1) })), brick: weather(std({ ...br, roughness: 1, normalScale: nz(1) }), .7), roof: weather(std({ ...ro, roughness: .95, normalScale: nz(1) }), .5), wood: std({ ...wo, roughness: .85, normalScale: nz(1.1) }), foam: rim(std({ ...fo, roughness: 1, normalScale: nz(.8) })),
+    metal: std({ metalness: .9, roughness: .42, roughnessMap: st.roughnessMap }), gold: std({ metalness: 1, roughness: .3, color: '#ffc45a' }), plain: rim(std({ roughness: .7 })), gloss: rim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: 1, clearcoatRoughness: .12 })),
     vinyl: new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#17121d', roughness: .34, metalness: .55, normalMap: vy, normalScale: nz(.28), clearcoat: .7, clearcoatRoughness: .25 }),
-    glow: new THREE.MeshBasicMaterial({ vertexColors: true }), glass: new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.glass() }), pane: new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.pane() }),
+    glow: new THREE.MeshBasicMaterial({ vertexColors: true }), flow: Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true }), { onBeforeCompile(s) { s.uniforms.uT = ENV.uT; s.uniforms.uPul = ENV.uPul; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=vec2(uv.x,position.x*.05+position.z*.09);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;uniform float uT,uPul;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat fl=pow(.5+.5*sin(vF.x*34.-uT*3.2+vF.y*3.),4.);diffuseColor.rgb=mix(diffuseColor.rgb*(.35+uPul*.5),diffuseColor.rgb*1.6+vec3(1.1,.8,1.2),fl);'); }, customProgramCacheKey: () => 'flow', defines: { USE_UV: '' } }), glass: new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.glass() }), pane: new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.pane() }),
     label: std({ map: TEX.label('#ffb01c', '#d3125f'), roughness: .6 }), label2: std({ map: TEX.label('#10b5a5', '#fff0cc'), roughness: .6 }),
   };
-  for (const k of ['glow', 'glass', 'pane']) MATS[k].userData.noShadow = true;
+  for (const k of ['glow', 'flow', 'glass', 'pane']) MATS[k].userData.noShadow = true;
 }
 const M = (g, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = !m.userData.noShadow; q.receiveShadow = true; return q; };
 const sph = (r, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b), cyl = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n);
@@ -21,13 +21,13 @@ function seg(m, a, b) { _a.subVectors(b, a); const l = _a.length() || 1; m.posit
 
 const eyeM = {}; function eye(r, look = '#d98a1a') { if (eyeM[look]) return M(sph(r, 24, 18), eyeM[look]);
   const t = TEX.draw(256, g => { g.fillStyle = '#fff6e6'; g.fillRect(0, 0, 256, 256); const G = g.createRadialGradient(128, 128, 4, 128, 128, 34); G.addColorStop(0, '#2a1004'); G.addColorStop(.45, look); G.addColorStop(.8, '#5a2406'); G.addColorStop(1, '#1d0a03'); g.save(); g.translate(128, 128); g.scale(.62, 1.2); g.translate(-128, -128); g.fillStyle = G; g.beginPath(); g.arc(128, 128, 35, 0, TAU); g.fill(); g.fillStyle = '#090306'; g.beginPath(); g.arc(128, 128, 20, 0, TAU); g.fill(); g.restore(); });
-  return M(sph(r, 24, 18), eyeM[look] = new THREE.MeshPhysicalMaterial({ map: t, roughness: .12, clearcoat: 1, emissive: '#fff', emissiveMap: t, emissiveIntensity: .16 }));
+  return M(sph(r, 24, 18), eyeM[look] = new THREE.MeshPhysicalMaterial({ map: t, roughness: .12, clearcoat: 1, emissive: '#fff', emissiveMap: t, emissiveIntensity: .42 }));
 }
 
 /* ---------- FERRY ---------- */
 function makeFerry() {
   const OR = '#f0640c', CR = '#ffdfb0', DK = '#35140c', root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const phys = o => new THREE.MeshPhysicalMaterial(o), mt = { top: phys({ roughness: .38, clearcoat: .35, clearcoatRoughness: .4, sheen: 1, sheenRoughness: .4 }), trim: phys({ roughness: .45, sheen: .6 }), pants: phys({ roughness: .8, sheen: 1, sheenRoughness: .5, normalMap: MATS.wood.normalMap, normalScale: new THREE.Vector2(.5, .5) }), shoe: phys({ roughness: .22, clearcoat: 1 }), sole: phys({ roughness: .5, clearcoat: .3 }), fur: furMat({ len: .01 }, false), paw: new THREE.MeshStandardMaterial({ color: DK, roughness: .75 }) };
+  const phys = o => rim(new THREE.MeshPhysicalMaterial(o)), mt = { top: phys({ roughness: .38, clearcoat: .35, clearcoatRoughness: .4, sheen: 1, sheenRoughness: .4 }), trim: phys({ roughness: .45, sheen: .6 }), pants: phys({ roughness: .8, sheen: 1, sheenRoughness: .5, normalMap: MATS.wood.normalMap, normalScale: new THREE.Vector2(.5, .5) }), shoe: phys({ roughness: .22, clearcoat: 1 }), sole: phys({ roughness: .5, clearcoat: .3 }), fur: furMat({ len: .01 }, false), paw: new THREE.MeshStandardMaterial({ color: DK, roughness: .75 }) };
   // testa
   const head = new THREE.Group(); body.add(head);
   const hf = (x, y, z) => { const Z = Math.abs(z); let d = SD.ell(x, y, z, 0, 0, 0, 23, 21, 22); d = SD.u(d, SD.cap(x, y, z, [10, -4, 0], [38, -7, 0], 12, 5), 11); d = SD.u(d, SD.ell(x, y, Z, -1, -9, 17, 13, 9, 9), 8); d = SD.u(d, SD.ell(x, y, Z, 13, 11, 9, 9, 5, 8), 6); return SD.s(d, SD.ell(x, y, z, 34, -13.4, 0, 20, 1.5, 15), 1.5); };
@@ -37,7 +37,7 @@ function makeFerry() {
   const fang = M(new THREE.ConeGeometry(1.7, 6, 8), new THREE.MeshStandardMaterial({ color: '#fff4dc', roughness: .3 }), 31, -14.5, 6.5); fang.rotation.x = Math.PI; head.add(fang);
   const jaw = M(sculpt((x, y, z) => SD.ell(x, y, z, 9, 0, 0, 17, 5, 10), [-11, -8, -13], [29, 8, 13], 2.2, '#f0b880'), mt.fur, 12, -14, 0); head.add(jaw);
   const lids = [], eyes = [], lidM = new THREE.MeshStandardMaterial({ color: '#b9430a', roughness: .8 });
-  for (const s of [-1, 1]) { const e = eye(s > 0 ? 8.2 : 7.4); e.position.set(15.5, 5.5, s * 9.6); e.rotation.y = -.25 * s - .1; head.add(e); eyes.push(e); const l = M(new THREE.SphereGeometry(s > 0 ? 9.6 : 8.7, 22, 12, 0, TAU, 0, 1.5), lidM, 15.3, 5.5, s * 9.6); head.add(l); lids.push(l); }
+  for (const s of [-1, 1]) { const e = eye(s > 0 ? 9.6 : 8.8); e.position.set(16.5, 6.4, s * 10); e.rotation.y = -.25 * s - .1; head.add(e); eyes.push(e); const l = M(new THREE.SphereGeometry(s > 0 ? 10.6 : 9.8, 22, 12, 0, TAU, 0, 1.5), lidM, 16, 6.4, s * 10); head.add(l); lids.push(l); }
   const ears = [-1, 1].map(s => { const bent = s > 0, ef = (x, y, z) => { const X = x * 1.9; let d = SD.cap(X, y, z, [0, 0, 0], [0, 17, 0], 10, 7.5); d = SD.u(d, bent ? SD.cap(X, y, z, [0, 17, 0], [17, 25, 6], 7.5, 2) : SD.cap(X, y, z, [0, 17, 0], [-2, 36, 0], 7.5, 1.5), 4); return SD.s(d * .62, SD.cap(X, y, z, [11, 2, 0], [9, 20, 0], 7, 4), 2); }; const e = fur(sculpt(ef, [-12, -11, -14], [16, 39, 16], 2.4, (x, y, z) => y > (bent ? 19 : 23) || x > 1.5 && Math.abs(z) < 6 ? DK : OR), { len: 2.6, den: 1.3 }, 6); e.position.set(-5, 14, s * 13); e.rotation.x = s * .28; head.add(e); return e; });
   // cuffie
   const phone = new THREE.Group(), orange = phys({ color: '#ff7a0c', roughness: .55, sheen: 1 }); const band = M(new THREE.TorusGeometry(25, 1.9, 10, 36, Math.PI), MATS.metal, -5, 0, 0); band.rotation.y = Math.PI / 2; band.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(band.geometry.attributes.position.count * 3).fill(.28), 3)); phone.add(band);
@@ -77,7 +77,7 @@ function makeFerry() {
       torso.position.set(hx * .8, hipY + 17, 0); torso.rotation.set(dn * .12, run ? sin(ph) * .22 : dn * .25, 0); wk.visible = phone.visible = !!o.walk;
       head.position.set(hx * 1.4 + 3 + run * 5, hipY + 50 + (o.dance ? Math.abs(dn) * 2 : 0), 0); head.rotation.set(dn * .16, (o.face || 0) - run * .1, run * .12 + (air ? clamp(o.vy * -.0002, -.2, .25) : 0) + sin(o.t * 2.6 + .6) * .02); head.scale.setScalar(1.06);
       if (hair.afro.visible) { const k = .84 + clamp(o.afro, 0, 4) * .1 + (o.dance ? .02 * Math.abs(dn) : 0); hair.afro.scale.setScalar(k); band.scale.y = 1.86 * (.86 + k * .14); }
-      const bl = o.t % 3.7 < .13 || o.hurt; lids.forEach((l, i) => { l.rotation.z = bl ? -1.15 : (i ? -.22 : -.34) + (air ? .25 : 0) + (o.angry ? -.12 : 0); }); eyes.forEach(e => e.rotation.z = air ? clamp(o.vy * -.0004, -.3, .3) : 0);
+      const bl = o.t % 3.7 < .13 || o.hurt; lids.forEach((l, i) => { l.rotation.z = bl ? -1.15 : (i ? .5 : .34) + (air ? .25 : 0) + (o.angry ? -.45 : 0); }); eyes.forEach(e => e.rotation.z = air ? clamp(o.vy * -.0004, -.3, .3) : 0);
       const op = o.sing ? .1 + .3 * Math.abs(sin(o.t * 12)) : air || o.hurt ? .32 : .05; jaw.rotation.z = -op; ears.forEach((e, i) => { e.rotation.z = (air ? clamp(o.vy * .0007, -.6, .5) : 0) + run * .3 + sin(o.t * 2.3 + i * 2) * .05; });
       tail.visible = !o.glide; tail.position.set(hx - 9, hipY + 6, 0); tail.rotation.set(sin(o.t * 2.2) * .12, sin(o.t * 2.8) * .28 + dn * .3, run * .35 + (air ? .2 : 0)); tail.u.uBend.value.set(0, (air ? o.vy * -.018 : 0) + sin(o.t * 4 + ph * .5) * 6, sin(o.t * 3.1) * 8);
       para.visible = stalk.visible = !!o.glide; if (o.glide) { para.scale.setScalar(1.12); para.position.set(-4, hipY + 104, 0); para.rotation.set(0, 0, sin(o.t * 5) * .1); para.u.uBend.value.set(0, sin(o.t * 24) * 3, 0); seg(stalk, V3(-10, hipY + 6, -10), V3(-4, hipY + 108, -4)); }

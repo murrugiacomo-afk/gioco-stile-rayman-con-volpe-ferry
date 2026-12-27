@@ -30,12 +30,12 @@ function sculpt(f, a, b, st, col) {
 }
 /* ---- pietra: un cubo smussato e consumato, uv in scala mondo ---- */
 function block(w, h, d, s = 1, bev = 9, amp = 3) {
-  const g = new THREE.BoxGeometry(w, h, d, clamp(Math.round(w / 26), 3, 9), clamp(Math.round(h / 26), 2, 7), 3), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, b = Math.min(bev, w / 3, h / 3, d / 3), v = V3(), q = V3();
+  const g = new THREE.BoxGeometry(w, h, d, clamp(Math.round(w / 26), 3, 9), clamp(Math.round(h / 26), 2, 7), 3), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, b = Math.min(bev, w / 3, h / 3, d / 3), v = V3(), q = V3(), cl = new Float32Array(p.count * 3), base = .82 + rnd(s + 5) * .3, wm = (rnd(s + 6) - .5) * .12;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); q.set(clamp(v.x, -w / 2 + b, w / 2 - b), clamp(v.y, -h / 2 + b, h / 2 - b), clamp(v.z, -d / 2 + b, d / 2 - b));
     const ax = Math.abs(n.getX(i)) > .5, ay = Math.abs(n.getY(i)) > .5; u.setXY(i, (ax ? v.z : v.x) / 190 + rnd(s) * 7, (ay ? v.z : v.y) / 190 + rnd(s + 3) * 7);
-    const D = v.clone().sub(q).normalize(), k = n3(v.x * .05 + s * 9, v.y * .05, v.z * .05) * amp; v.copy(q).addScaledVector(D, b + k); p.setXYZ(i, v.x, v.y, v.z); D.x += n3(v.x * .06 + s, v.y * .06, 3) * .22; D.y += n3(v.x * .06, v.y * .06 + s, 9) * .15; D.normalize(); n.setXYZ(i, D.x, D.y, D.z);
-  } return g;
+    const D = v.clone().sub(q).normalize(), eg = (Math.abs(v.x) > w / 2 - 1 ? 1 : 0) + (Math.abs(v.y) > h / 2 - 1 ? 1 : 0) + (Math.abs(v.z) > d / 2 - 1 ? 1 : 0), sh = base * (eg > 1 ? 1.28 + n3(v.x * .1 + s, v.y * .1, 7) * .4 : .92) * lerp(.72, 1.08, clamp(v.y / h + .5, 0, 1)); cl[i * 3] = sh * (1 + wm); cl[i * 3 + 1] = sh; cl[i * 3 + 2] = sh * (1 - wm); const k = n3(v.x * .05 + s * 9, v.y * .05, v.z * .05) * amp; v.copy(q).addScaledVector(D, b + k); p.setXYZ(i, v.x, v.y, v.z); D.x += n3(v.x * .06 + s, v.y * .06, 3) * .22; D.y += n3(v.x * .06, v.y * .06 + s, 9) * .15; D.normalize(); n.setXYZ(i, D.x, D.y, D.z);
+  } g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return g;
 }
 /* ---- unisce molte geometrie in poche draw call ---- */
 class Pile {
@@ -59,6 +59,7 @@ function furMat(o = {}, shell = true) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${shell ? 'attribute float aL;varying float vL;varying vec3 vQ;' : ''}uniform float uLen;uniform vec3 uGrav,uBend;${BEND}`).replace('#include <begin_vertex>', shell ? `vL=aL;vQ=position;vec3 transformed=bendP(position+normalize(normal+uGrav*aL*aL)*uLen*aL);` : 'vec3 transformed=bendP(position);');
     if (shell) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vL;varying vec3 vQ;uniform float uDen;float fh(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nvec3 q=vQ*uDen,id=floor(q);float h=fh(id+7.);vec3 j=vec3(fh(id+1.),fh(id+2.),fh(id+3.))*.5-.25;float dd=length(fract(q)-.5-j);if(vL>.001&&(h*1.12<vL*.95||dd>(1.05-vL)*.66+.06))discard;diffuseColor.rgb*=mix(.42,1.3,vL)*(.82+.36*fh(id+5.));`);
+    RIMG(s); if (shell) s.fragmentShader = s.fragmentShader.replace('outgoingLight+=uRimC*rf', 'outgoingLight+=uRimC*rf*(.3+vL)');
   }; m.customProgramCacheKey = () => 'fur' + shell; return m;
 }
 function fur(geo, o, N = 12) { const G = new THREE.Group(), a = furMat(o, false), b = furMat(o); a.color.multiplyScalar(.6); b.userData.u.uBend = a.userData.u.uBend; const m = new THREE.Mesh(geo, a), s = new THREE.Mesh(furGeo(geo, N), b); m.castShadow = true; m.receiveShadow = s.receiveShadow = true; G.add(m, s); G.u = b.userData.u; G.mats = [a, b]; return G; }

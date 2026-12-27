@@ -299,7 +299,7 @@ function frame(now) {
   // telecamera
   let tx = p.x - W * .42 + p.dir * W * .07; if (boss || S.won || song) tx = clamp(p.x - W / 2, LEVEL.arena.a - 40, Math.max(LEVEL.arena.a - 40, LEVEL.arena.b + 40 - W)); if (song) tx = p.x - W / 2; tx = Math.max(-300, tx);
   cam.x += (tx - cam.x) * (1 - Math.exp(-dt * 5)); cam.y += (camY() - cam.y) * (1 - Math.exp(-dt * 6));
-  zoom += ((state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book') hud();
+  zoom += ((state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : W > 900 ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book') hud();
 }
 window.ferry = { tick(ms) { frame(last + ms); }, p, key, press, release, get S() { return S; }, get state() { return state; }, get F() { return F; }, get boss() { return boss; }, get shocks() { return shocks; }, get foes() { return foes; }, start, warp(x, y) { p.x = x; p.y = y; p.vx = p.vy = 0; cam.x = x - W * .4; }, sim(n) { for (let i = 0; i < n && state === 'play'; i++) step(1 / 120); } };
 title(); g.canvas.style.pointerEvents = 'none';
