@@ -21,7 +21,7 @@ const LEVELS = (() => {
     const say = h => h && H.push([c.x - 330, c.x + 60, h, h.replace(/Spazio/g, 'Salta').replace(/\bX\b/g, 'Slap')]);
     const q = {
       g(w, y, f = {}) {
-        const x = c.x + (f.gap ?? D); say(f.h); A.G(x, y, w); if (f.c !== 0) A.C(x + 80, y); for (const t of f.t || []) A.T(x + t, y, Math.min(80, w - t - 40, t - 40)); for (const t of f.s || []) { const r = y - c.y > 60 ? Math.max(t, 330) : t; if (r < w - 110) A.S(x + r, y); } // mai spuntoni dove si atterra scendendo
+        const x = c.x + (f.gap ?? D), sp = (f.s || []).map((t, i, L) => L.length > 1 ? t : Math.max(t, y - c.y > 60 ? 340 : 250)); if (sp.length) w = Math.max(w, sp[sp.length - 1] + 320); say(f.h); A.G(x, y, w); if (f.c !== 0) A.C(x + 80, y); for (const t of f.t || []) A.T(x + t, y, Math.min(80, w - t - 40, t - 40)); for (const t of sp) A.S(x + t, y); // spuntoni mai dove si atterra, e dopo c'è lo spazio per fermarsi
         for (const t of f.m || []) A.M(o.wall, x + t, y - (o.wall === 'glass' ? 250 : 230), o.wall === 'glass' ? 30 : 34, o.wall === 'glass' ? 250 : 230); for (const t of f.pad || []) A.R(x + t[0], y, t[1]);
         if (f.n) A.N(x + (f.nx || 150), y - 60, f.n); if (f.hi) { A.P('speaker', x + f.hi, y - 60, 120); A.P('n', x + f.hi + 170, y - 300, 210); A.N(x + f.hi + 190, y - 350, 4, 50); if (f.v) A.V(x + f.hi + 300, y - 410); } else if (f.v) A.V(x + w - 100, y - 170);
         if (f.l) A.L(x + w / 2, y - 210, 90); c.x = x + w; c.y = y; return q;
@@ -196,7 +196,7 @@ const LEVELS = (() => {
       ({ G, P, N, T, L, V, C, S, W, Z }) => {
         G(-900, 600, 1700); C(60, 600); Z(420, 600); W(870, 650, 190, 430); N(965, 520); N(965, 430); N(965, 340); G(1140, 330, 400); C(1220, 330); T(1390, 330, 90); N(1590, 380, 3, 44, 40);
         G(1740, 600, 500); C(1810, 600); T(1950, 600, 70); T(2110, 600, 60); W(2300, 660, 190, 520); P('n', 2540, 250, 150); N(2395, 480); N(2395, 370); N(2570, 205, 3); L(2620, 130, 60); W(2760, 600, 190, 480); N(2855, 300); G(3010, 210, 360); C(3090, 210); T(3230, 210, 70);
-        N(3410, 260, 7, 50, 10); G(3820, 600, 460); C(3900, 600); S(4060, 600); P('mov', 4350, 480, 140, { ay: 100 }); W(4590, 650, 190, 560); V(4685, 95); N(4685, 420); N(4685, 300); N(4685, 200); G(4850, 190, 330); C(4920, 190); T(5070, 190, 60);
+        N(3410, 260, 7, 50, 10); G(3720, 600, 560); C(3800, 600); S(3990, 600); P('mov', 4350, 480, 140, { ay: 100 }); W(4590, 650, 190, 560); V(4685, 95); N(4685, 420); N(4685, 300); N(4685, 200); G(4850, 190, 330); C(4920, 190); T(5070, 190, 60);
         N(5230, 260, 6, 50, 10); G(5500, 600, 2300); P('speaker', 5700, 540, 120); P('n', 5860, 300, 160); N(5880, 250, 3); T(6000, 600, 110); C(5580, 600);
       }),
     FK(6, 'cattedrale', 'La cattedrale disco', { ...ex(7520), bpm: 118, form: 'CBCD',

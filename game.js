@@ -181,6 +181,7 @@ function die() { place(); spawnWorld(); if (S.walk && !F) toggle(true); Snd.mix(
 function killFoe(f) { f.dead = 1; f.vy = -520; f.vx = p.dir * 260; Snd.fx('pop'); addG(8); burst(f.x, f.y - 35, 10, HOT); }
 
 /* ---------- simulazione ---------- */
+const ES = 1.45; // stazza dei nemici
 const active = q => q.k === 'n' || q.k === 'mov' || q.k === 'speaker' || q.k === 'boa' || q.k === 'lift' || (q.k === 'rip' ? q.rip < .5 : q.k === 's' ? !F : F && (q.k === 'beat' ? (Math.floor(beat() / 2 / LEVEL.pb) & 1) === q.i : q.k === 'var' ? mech.v === q.i : q.k === 'loop' ? mech.on[q.i] : true));
 const solids = () => LEVEL.walls ? [...LEVEL.solid, ...LEVEL.walls.filter(w => !w.br)] : LEVEL.solid;
 const box = (x, y, w, h) => Math.abs(p.x - x) < w + p.w / 2 && p.y > y - h && p.y - p.h < y;
@@ -200,17 +201,20 @@ function step(dt) {
   p.vy = Math.min(p.vy + LEVEL.g * dt, p.glide ? LEVEL.glide : 1100);
   // orizzontale
   p.x += p.vx * dt; const hw = p.w / 2;
+  const lip = y => p.vy > -140 && p.vy < 620 && p.y > y && p.y < y + 28 && !SO.some(b => p.x + hw > b.x && p.x - hw < b.x + b.w && y - p.h < b.y + b.h && y > b.y + 6); // piedi appena sotto il bordo, e sopra c'è posto
+  for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && lip(b.y)) { p.y = b.y; p.vy = Math.max(0, p.vy); p.sy = .86; }
   for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && p.y > b.y + 6 && p.y - p.h < b.y + b.h) { if (p.x < b.x + b.w / 2) p.x = b.x - hw; else p.x = b.x + b.w + hw; p.vx = 0; }
   p.x = Math.max(p.x, -260); if (boss && !boss.dead) p.x = clamp(p.x, LEVEL.arena.a + 20, LEVEL.arena.b - 20); p.x = Math.min(p.x, LEVEL.end || LEVEL.arena.b + 170);
   // verticale
   const py = p.y, was = p.ground; p.y += p.vy * dt; p.ground = false; const ride = p.on; p.on = null;
   if (p.vy >= 0) {
     for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && py <= b.y + 7 && p.y >= b.y) { land(b.y); if (p.x - 50 > b.x && p.x + 50 < b.x + b.w && !boss && !LEVEL.spk.some(s => Math.abs(s.x + s.w / 2 - p.x) < 130)) p.safe = { x: p.x, y: b.y }; }
-    if (!p.ground) for (const q of [...LEVEL.plat, ...mech.ghosts.filter(z => z.st)]) if ((q.gh || active(q)) && p.x + 12 > q.x && p.x - 12 < q.x + q.w && py <= q.y + (ride === q ? 14 : 7) && p.y >= q.y) {
+    if (!p.ground) for (const q of [...LEVEL.plat, ...mech.ghosts.filter(z => z.st)]) if ((q.gh || active(q)) && p.x + 12 > q.x && p.x - 12 < q.x + q.w && (py <= q.y + (ride === q ? 14 : 7) && p.y >= q.y || !p.lift && lip(q.y))) {
       if (q.k === 'speaker' && F) { const b = onBeat(); p.vy = (b ? -1300 : -1130) * Math.sqrt(LEVEL.g / 2300); q.sq = 1; p.y = q.y - 1; p.jumped = false; p.sx = .75; p.sy = 1.3; Snd.fx('bounce', b); if (b) { addG(6); pop('A tempo!', p.x, q.y - 120, '#ffc21f'); } dust(8); }
       else { land(q.y); p.on = q; } break;
     }
   } else for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && p.y - p.h < b.y + b.h && py - p.h >= b.y + b.h) { p.y = b.y + b.h + p.h; p.vy = 0; }
+  p.front = [...LEVEL.plat, ...mech.ghosts.filter(z => z.st)].some(q => (q.gh || active(q)) && p.x + 26 > q.x && p.x - 26 < q.x + q.w && p.y > q.y + 6 && p.y - p.h - 24 < q.y + 34) ? 1 : 0; // sta passando davanti a una piattaforma
   if (p.ground && !was && py < p.y) { p.sx = 1.2; p.sy = .82; dust(4); }
   p.sx += (1 - p.sx) * dt * 12; p.sy += (1 - p.sy) * dt * 12; p.ph += p.vx * p.dir * dt * .036;
   if (p.y > 1150) hurt(0, true);
@@ -229,7 +233,7 @@ function step(dt) {
   // onde di slap
   for (const w of waves) {
     w.t += dt; w.x += w.dir * (w.big ? 820 : 700) * dt; const r = w.big ? 46 : 30;
-    for (const f of foes) if (!f.dead && Math.abs(f.x - w.x) < 26 + r && Math.abs(f.y - (f.k === 'tappo' ? 36 : 0) - w.y) < 36 + r) { killFoe(f); if (!w.big) w.t = 9; }
+    for (const f of foes) if (!f.dead && Math.abs(f.x - w.x) < 26 * ES + r && Math.abs(f.y - (f.k === 'tappo' ? 36 * ES : 0) - w.y) < 36 * ES + r) { killFoe(f); if (!w.big) w.t = 9; }
     for (const m of minis) if (!m.dead && Math.hypot(m.x - w.x, m.y - w.y) < 30 + r) { m.dead = 1; Snd.fx('pop'); burst(m.x, m.y, 8, HOT); }
     if (boss && !boss.dead && !w.hit.length && Math.abs(boss.x - w.x) < 95 + r * .5 && w.y > boss.y - 270) { w.hit.push(1); w.t = 9; hitBoss(w.big ? 2 : 1); }
   }
@@ -240,8 +244,8 @@ function step(dt) {
     f.t += dt; if (f.dead) { f.vy += 1900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.dead += dt * 9; continue; }
     if (Math.abs(f.x - p.x) > 1400) continue;
     if (f.k === 'tappo') { f.x += f.dir * (F ? 75 : 45) * dt; if (Math.abs(f.x - f.x0) > f.r) f.dir = f.x > f.x0 ? -1 : 1; } else { f.x = f.x0 + sin(f.t * 1.1) * f.r; f.y = f.y0 + sin(f.t * 2.1) * 42; f.dir = p.x > f.x ? 1 : -1; }
-    const fy = f.k === 'tappo' ? f.y : f.y + 24, fh = f.k === 'tappo' ? 62 : 44;
-    if (box(f.x, fy, 20, fh)) { if (p.vy > 60 && p.y < fy - fh * .35) { killFoe(f); p.vy = key.jump ? -880 : -620; p.jumped = false; p.sx = 1.2; p.sy = .8; } else hurt(p.x < f.x ? -1 : 1); }
+    const fy = f.k === 'tappo' ? f.y : f.y + 24 * ES, fh = (f.k === 'tappo' ? 60 : 42) * ES;
+    if (box(f.x, fy, 26, fh)) { if (p.vy > 60 && p.y < fy - fh * .35) { killFoe(f); p.vy = key.jump ? -880 : -620; p.jumped = false; p.sx = 1.2; p.sy = .8; } else hurt(p.x < f.x ? -1 : 1); }
   }
   foes = foes.filter(f => f.dead < 14);
   if (LEVEL.arena && !boss && !S.won && S.walk && p.x > LEVEL.arena.a + 250 && p.ground) { boss = { id: ID, x: LEVEL.arena.b - 170, y: 600, vx: 0, vy: 0, hp: LEVEL.boss.hp, st: 'intro', t: 0, dir: -1, n: 0, fl: 0, sq: 0 }; Snd.S.boss = true; Snd.mix(); say('boss', () => { boss.st = 'idle'; boss.t = 1; }); }
@@ -334,8 +338,8 @@ const SONGLOOK = ['funk', 'dub', 'punk', 'jazz', 'funk'];
 function scene(dt) {
   const beatN = beat(), z = zoom, w = W / z, h = H / z, sh = calm ? 0 : shake * .7, idle = p.ground && Math.abs(p.vx) < 20;
   let wp = null; if (wipe) { const k = Math.min(1, wipe.t / (wipe.slow ? 2.1 : .55)); wp = { x: wipe.x, y: wipe.y, to: wipe.to, blk: wipe.blk, k: wipe.slow ? k ** 2.4 + .06 * k : k * k * (3 - 2 * k) }; }
-  Gfx.render({ T, F, wipe: wp, world: ID, mech, quiet, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: cam.x + (p.x - cam.x) * (1 - 1 / z) + (Math.random() - .5) * sh, y: cam.y + (p.y - 60 - cam.y) * (1 - 1 / z) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
-    fo: { t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk'), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
+  Gfx.render({ T, F, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: cam.x + (p.x - cam.x) * (1 - 1 / z) + (Math.random() - .5) * sh, y: cam.y + (p.y - 60 - cam.y) * (1 - 1 / z) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
+    fo: { front: p.front, t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk'), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
   for (const q of pops) { g.globalAlpha = Math.min(1, q.t * 3); g.font = '27px Shrikhand,serif'; const l = g.measureText(q.s).width / 2 + 10; type(q.s, clamp(q.x - cam.x, l, Math.max(l, W - l)), q.y - cam.y - (1.1 - q.t) * 46, 27, q.c); } g.globalAlpha = 1;
 }
 function songDraw() {
