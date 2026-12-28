@@ -101,7 +101,7 @@ const DSP = (() => {
       if (v === 3) { const w = b ? [36, 40, 35, 39] : [28, 31, 33, 34], C = b ? (q < 8 ? CH.C : CH.B) : CH.Em; if (q % 4 === 0) { E('bf:' + w[q / 4], .95, 'bass'); E('hat:r', .5, 'drum'); } if (q % 8 === 7) E('hat:r', .32, 'drum', -SD * .33); if (q % 8 === 4) E('hat:c', .45, 'drum'); if (q === 7 || q === 0) for (const m of C[1].split(',')) E('ep:' + m, .34, 'keys', q ? -SD * .33 : 0); if (q === 13) E('ghost', .5, 'drum'); return ev; }
       if (v > 4) return ev; S = { ...S, level: 3 }; i = 256 + k; if (k % 32 === 0) E('crash', .55, 'drum');
     }
-    const sec = S.song != null ? 'C' : 'ABCD'[(bar >> 3) % 4], b = bar % 8, C = ch(sec, b, s), last = b === 7, L = S.level;
+    const sec = S.song != null ? 'C' : (S.form || 'ABCD')[(bar >> 3) % 4], b = bar % 8, C = ch(sec, b, s), last = b === 7, L = S.level;
     // batteria e percussioni
     if (b === 0 && s === 0 && sec !== 'D') E('crash', .4, 'drum');
     if (sec === 'D') { if (s % 4 === 0 && b > 3) E('kick', .7, 'drum'); if (s % 8 === 4) E('clap', .5, 'drum'); if (b > 5) kit(DR.K1, last ? DR.SF : DR.S, DR.H1); }

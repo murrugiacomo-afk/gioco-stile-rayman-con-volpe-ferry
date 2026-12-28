@@ -8,18 +8,20 @@ addEventListener('resize', size); size();
 
 /* ---------- stato ---------- */
 let ID = 'funk'; try { ID = localStorage.getItem('ferry-mondo') || 'funk'; } catch (e) { } if (!LEVELS[ID]) ID = 'funk';
-const load = id => { try { return JSON.parse(localStorage.getItem(`ferry-${id}-1`)); } catch (e) { return null; } };
-const use = id => { ID = id; LEVEL = LEVELS[id]; VERSES = LEVEL.verses; HOT = LEVEL.hot; };
-let HOT; use(ID);
-const fresh = () => ({ cp: -1, book: +(ID !== 'funk'), walk: +(ID !== 'funk'), won: 0, end: 0, verses: ID === 'funk' ? [] : [0], own: [], notes: [], seen: [], slots: [null, null, null, null] });
-let S = Object.assign(fresh(), load(ID) || {});
-const store = () => { try { localStorage.setItem(`ferry-${ID}-1`, JSON.stringify(S)); localStorage.setItem('ferry-mondo', ID); } catch (e) { } };
+const KEY = id => id === 'funk' ? 'ferry-funk-2' : `ferry-${id}-1`;
+const load = id => { try { const g = k => JSON.parse(localStorage.getItem(k)), q = g(KEY(id)); if (q || id !== 'funk') return q; const v = g('ferry-funk-1'); return v && { own: v.own || [], end: v.end || 0, max: v.end ? 7 : 1 }; } catch (e) { return null; } }; // il funk di prima era un livello solo: restano i versi e il finale
+const LV = id => Array.isArray(LEVELS[id]); // un mondo diviso in livelli
+const use = (id, n) => { ID = id; LEVEL = LV(id) ? LEVELS[id][(n || 1) - 1] : LEVELS[id]; VERSES = LEVEL.verses; HOT = LEVEL.hot; };
+let HOT; use(ID, (load(ID) || {}).n);
+const fresh = () => ({ cp: -1, n: LEVEL.n || 0, max: 1, got: {}, book: +!LEVEL.book, walk: +!LEVEL.walk, won: 0, end: 0, verses: ID === 'funk' ? [] : [0], own: [], notes: [], seen: [], slots: [null, null, null, null] });
+let S = Object.assign(fresh(), load(ID) || {}, LEVEL.n ? { n: LEVEL.n } : {});
+const store = () => { try { localStorage.setItem(KEY(ID), JSON.stringify(S)); localStorage.setItem('ferry-mondo', ID); } catch (e) { } };
 
-let state = 'title', T = 0, F = false, wipe = null, cam = { x: 0, y: 0 }, shake = 0, groove = 0, hint = '', touch = false, mt = 0, freeze = 0;
+let state = 'title', T = 0, F = false, wipe = null, cam = { x: 0, y: 0 }, shake = 0, groove = 0, hint = '', touch = false, mt = 0, freeze = 0, quiet = null, card = 0;
 let foes = [], waves = [], shocks = [], minis = [], parts = [], pops = [], boss = null, song = null, combo = 0, comboT = 0, toggles = 0;
 const p = { x: 60, y: 600, vx: 0, vy: 0, dir: 1, w: 34, h: 76, hp: 4, ground: true, on: null, coy: 0, buf: 0, inv: 0, slap: 0, cd: 0, ph: 0, hurt: 0, sx: 1, sy: 1, safe: { x: 60, y: 600 }, glide: false, held: false, jumped: false, lock: 0 };
-const key = {}, beat = () => Snd.beat(), pulse = () => calm ? .3 : Math.max(0, 1 - (beat() / LEVEL.pb % 1) * 2.4);
-const onBeat = () => { const b = beat() / LEVEL.pb % 1; return b < .24 || b > .78; };
+const key = {}, beat = () => Snd.beat(), pulse = () => quiet ? quiet.k : calm ? .3 : Math.max(0, 1 - (beat() / LEVEL.pb % 1) * 2.4);
+const onBeat = () => { if (quiet) return quiet.k > .6; const b = beat() / LEVEL.pb % 1; return b < .24 || b > .78; };
 // regole speciali di ogni mondo: echi, carta, accordi, loop, acuto
 const mech = { ghosts: [], v: 0, on: [0, 0, 0, 0], rec: [0, 0, 0, 0], bar: 0, hold: 0 };
 let echo = null, breath = 0;
@@ -34,14 +36,14 @@ function place() {
 }
 const camY = () => { const lim = 600 + H * (H > 900 ? .34 : .2) - H; return Math.min(lim, p.y - H * .66); };
 function start(cont) {
-  Snd.init(); if (!cont) { const own = S.own; S = fresh(); S.own = own; }
-  spawnWorld(); place(); F = !!S.walk; groove = S.walk ? 30 : 0; Snd.S.mode = S.walk ? ID : 'sad'; Snd.S.level = S.walk ? 1 : 0; Snd.muffle(false); wipe = null; show(null); state = 'play';
+  Snd.init(); if (!cont) { const k = S; S = fresh(); S.own = k.own; if (LEVEL.n) { S.max = k.max || 1; S.got = k.got || {}; S.end = k.end; S.verses = k.verses; if (LEVEL.n > 1 && !S.verses.includes(0)) S.verses.unshift(0); } }
+  spawnWorld(); place(); F = !!S.walk; groove = S.walk ? 30 : 0; quiet = LEVEL.quiet && !S.won ? { k: 0, x: 0, y: 0, n: 0, last: 0, gap: 0 } : null; Snd.S.quiet = !!quiet; card = LEVEL.n ? 3.4 : 0; Snd.S.mode = quiet ? 'mute' : S.walk ? ID : 'sad'; Snd.S.level = S.walk ? 1 : 0; Snd.muffle(false); wipe = null; show(null); state = 'play';
   if (S.won) { p.x = LEVEL.door.x - 160; p.safe.x = p.x; cam.x = p.x - W / 2; S.end ? 0 : openBook(true); } else if (!cont) say('intro');
   store();
 }
 
 /* ---------- interfaccia ---------- */
-const SCR = ['title', 'pause', 'book', 'map'];
+const SCR = ['title', 'pause', 'book', 'map', 'done'];
 function show(id) { for (const s of SCR) $(s).hidden = s !== id; const pl = !id; $('corner').hidden = !pl; $('touch').hidden = !(pl && touch); if (id) $('dlg').hidden = true; }
 let lines = [], after = null, typed = 0;
 function say(id, cb) { const K = LEVEL.talk || TALK; if (id === 'end' && ORDER.every(w => w === ID || (load(w) || {}).end)) id = 'tutti'; lines = (id === 'tutti' ? [...K.end, ...FINALE] : K[id]).slice(); after = cb; state = 'talk'; p.vx = 0; for (const k in key) key[k] = 0; $('touch').hidden = true; nextLine(); }
@@ -52,9 +54,9 @@ function nextLine() {
 }
 let curTxt = '';
 $('dNext').onclick = nextLine;
-$('bPlay').onclick = () => start(false);
+$('bPlay').onclick = () => LEVEL.n > 1 ? enter(ID, false, 1) : start(false);
 const ORDER = WORLDS.map(w => w[0]), INFO = id => WORLDS.find(w => w[0] === id);
-$('bCont').onclick = () => start(true);
+$('bCont').onclick = () => LEVEL.n && !(S.won && !S.end) ? enter(ID, true) : start(true);
 $('bRes').onclick = () => pause(false);
 $('bPause').onclick = () => pause(true);
 $('bMute').onclick = mute;
@@ -63,8 +65,8 @@ $('bNote').onclick = () => state === 'play' && openBook(!!S.won);
 $('bMap').onclick = map;
 function mute() { $('bMute').textContent = 'Audio: ' + (Snd.mute() ? 'spento' : 'acceso'); }
 function pause(on) { if (on && state === 'play') { state = 'pause'; show('pause'); Snd.pause(true); $('bRes').focus(); } else if (!on && state === 'pause') { state = 'play'; show(null); Snd.pause(false); } }
-function title() { Snd.pause(false); Snd.S.boss = false; Snd.S.song = null; Snd.S.mode = 'none'; state = 'title'; F = false; wipe = null; labels(); show('title'); }
-function labels() { const c = S.cp >= 0 || S.won || S.book && ID === 'funk', w = INFO(ID); $('bCont').hidden = !c; $('bPlay').textContent = c ? 'Da capo' : 'Gioca'; $('where').textContent = `Mondo ${w[1]}: ${w[2]}. Meglio con le cuffie.`; }
+function title() { Snd.pause(false); Snd.S.boss = false; Snd.S.song = null; Snd.S.quiet = false; quiet = null; Snd.S.mode = 'none'; state = 'title'; F = false; wipe = null; labels(); show('title'); }
+function labels() { const c = S.cp >= 0 || S.won || S.max > 1 || S.book && LEVEL.n === 1, w = INFO(ID); $('bCont').hidden = !c; $('bPlay').textContent = c ? 'Da capo' : 'Gioca'; $('where').textContent = `Mondo ${w[1]}: ${LEVEL.n ? `livello ${S.n || 1}, ${LEVELS[ID][(S.n || 1) - 1].name}` : w[2]}. Meglio con le cuffie.`; }
 addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 /* taccuino */
@@ -105,18 +107,27 @@ function map() {
   state = 'map'; show('map');
   if (!$('worlds').children.length) for (const [id, n, place, d, b, c] of WORLDS) {
     const w = document.createElement('article'); w.className = 'world'; w.style.setProperty('--b', b); w.style.setProperty('--c', c);
-    w.innerHTML = `<canvas data-s="${id}" aria-hidden="true"></canvas><h3>${n}</h3><p>${place}</p><p>${d}</p><div class="row"><button></button><button class="sec">Da capo</button></div>`; $('worlds').append(w);
-    const [a, z] = w.querySelectorAll('button'); a.onclick = () => enter(id, true); z.onclick = () => enter(id, false);
+    w.innerHTML = `<canvas data-s="${id}" aria-hidden="true"></canvas><h3>${n}</h3><p>${place}</p><p>${d}</p>${LV(id) ? '<ol class="lv"></ol>' : ''}<div class="row"><button></button><button class="sec">Da capo</button></div>`; $('worlds').append(w);
+    const [a, z] = w.querySelectorAll('.row button'); a.onclick = () => enter(id, true); z.onclick = () => enter(id, false);
   }
-  [...$('worlds').children].forEach((w, i) => { const q = load(ORDER[i]) || {}, [a, z] = w.querySelectorAll('button'), on = q.cp >= 0 && !q.end; a.textContent = on ? 'Continua' : q.end ? 'Rigioca' : 'Gioca'; z.hidden = !on; w.classList.toggle('done', !!q.end); });
+  [...$('worlds').children].forEach((w, i) => { const q = load(ORDER[i]) || {}, [a, z] = w.querySelectorAll('.row button'), lv = LV(ORDER[i]), on = lv ? (q.max > 1 || q.cp >= 0) && !(q.won && q.end) : q.cp >= 0 && !q.end; a.textContent = on ? 'Continua' : q.end ? 'Rigioca' : 'Gioca'; z.hidden = !on || lv; if (lv) { const o = w.querySelector('.lv'); o.replaceChildren(...LEVELS[ORDER[i]].map(L => { const li = document.createElement('li'), b = document.createElement('button'), g = (q.got || {})[L.n]; b.textContent = L.boss ? 'Boss' : L.n; b.title = L.name; b.setAttribute('aria-label', `Livello ${L.n}: ${L.name}${g !== undefined ? ', finito' : ''}`); if (g !== undefined) b.className = 'ok'; b.onclick = () => enter(ORDER[i], false, L.n); li.append(b); return li; })); } w.classList.toggle('done', !!q.end); });
 }
 /* cambio di mondo: si smonta tutto e si rimonta con un altro genere */
 let busy = false;
-async function enter(id, cont) {
-  if (busy) return; const q = load(id) || {}; cont = cont && q.cp >= 0 && !q.end;
-  if (id !== ID || !ready) { const own = S.own; busy = true; Snd.init(); use(id); S = Object.assign(fresh(), q); S.own = [...new Set([...own, ...S.own])]; title(); try { await build(); } finally { busy = false; } if (!ready) return; }
+async function enter(id, cont, n) {
+  if (busy) return; const q = load(id) || {}, lv = LV(id); if (lv) n = n || (q.won && q.end ? 1 : q.n) || 1; cont = cont && q.cp >= 0 && (lv ? q.n === n && !(q.won && q.end) : !q.end);
+  if (id !== ID || !ready || lv && LEVEL.n !== n) { const own = S.own; busy = true; Snd.init(); Snd.S.quiet = false; Snd.S.mode = 'none'; quiet = null; use(id, n); S = Object.assign(fresh(), q, lv ? { n } : {}); S.verses = S.verses || []; S.own = [...new Set([...own, ...S.own])]; title(); try { await build(); } finally { busy = false; } if (!ready) return; }
   start(cont);
 }
+/* fine di un livello */
+function levelEnd() {
+  const n = LEVEL.n, L = LEVELS[ID], tot = LEVEL.notes.length, got = S.notes.length, v = LEVEL.pages[0]; state = 'done'; p.vx = 0; for (const k in key) key[k] = 0;
+  S.max = Math.max(S.max || 1, n + 1); S.got[n] = Math.max(S.got[n] || 0, got); const s = S; S = { ...s, n: n + 1, cp: -1, notes: [], seen: [] }; store(); S = s;
+  Snd.fx('cp'); burst(p.x, p.y - 70, 40, HOT, 560); show('done'); $('dnT').textContent = LEVEL.name; $('dnP').textContent = `Livello ${n} finito. Dischi: ${got} su ${tot}.` + (v ? S.verses.includes(v.v) ? ' Verso trovato.' : ' C\'era un verso nascosto, lassù.' : ''); $('dnN').textContent = L[n].boss ? 'Al boss: ' + L[n].name : `Livello ${n + 1}: ${L[n].name}`; $('dnN').focus({ preventScroll: true });
+}
+$('dnN').onclick = () => enter(ID, false, LEVEL.n + 1);
+$('dnR').onclick = () => start(false);
+$('dnM').onclick = map;
 
 /* ---------- comandi ---------- */
 const MAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyX: 'slap', KeyJ: 'slap', KeyC: 'walk', KeyK: 'walk', ShiftLeft: 'walk', ShiftRight: 'walk' };
@@ -145,8 +156,9 @@ for (const b of $('touch').querySelectorAll('button')) {
 /* ---------- azioni ---------- */
 const pop = (s, x, y, c = '#fff1cf') => pops.push({ s, x, y, c, t: 1.1 });
 const burst = (x, y, n, cs, v = 320) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU; parts.push({ x, y, vx: cos(a) * v * Math.random(), vy: sin(a) * v * Math.random() - 120, t: .5 + Math.random() * .4, r: 5 + Math.random() * 7, c: cs[i % cs.length], st: i % 3 === 0 }); } };
-function addG(n) { const o = Math.min(3, groove / 25 | 0); groove = clamp(groove + n, 0, 100); const l = Math.min(3, groove / 25 | 0); if (l !== o) { Snd.S.level = l; Snd.mix(); if (l > o) pop((ID === 'funk' ? ['', 'Entra la chitarra', 'Entrano i fiati', 'Groove totale'] : DSP.tunes[ID].lay)[l], p.x, p.y - 170, '#ffc21f'); } }
+function addG(n) { const o = Math.min(3, groove / 25 | 0); groove = clamp(groove + n, 0, 100); const l = Math.min(3, groove / 25 | 0); if (l !== o) { Snd.S.level = l; Snd.mix(); if (l > o && !quiet) pop((ID === 'funk' ? ['', 'Entra la chitarra', 'Entrano i fiati', 'Groove totale'] : DSP.tunes[ID].lay)[l], p.x, p.y - 170, '#ffc21f'); } }
 function toggle(force) {
+  if (quiet) { if (!force) pop('Qui il walkman è muto', p.x, p.y - 140); return; }
   if (!S.walk && !force) return; if (wipe && wipe.t < .18 && !force) return;
   F = !F; wipe = { t: 0, x: p.x, y: p.y - 45, to: F }; Snd.muffle(!F); Snd.fx(F ? 'on' : 'off'); toggles++;
   if (F) { burst(p.x, p.y - 60, 14, HOT); if (boss && boss.sh) { boss.sh = false; pop('Musica!', boss.x, boss.y - 330, '#ffc21f'); if (boss.st === 'shh') { boss.st = 'idle'; boss.t = .8; } } }
@@ -154,7 +166,11 @@ function toggle(force) {
 function slap() {
   if (!S.walk || p.cd > 0 || p.hurt > 0) return; if (!F) { pop('Senza musica niente slap', p.x, p.y - 140); p.cd = .5; return; }
   if (ID === 'jazz') { mech.v = (mech.v + 1) % 3; Snd.fx('chord', mech.v); }
-  const b = onBeat(); p.slap = .16; p.cd = .27; Snd.fx('slap', b); waves.push({ x: p.x + p.dir * 30, y: p.y - 50, dir: p.dir, t: 0, big: b, hit: [] });
+  let b;
+  if (quiet) { // nel silenzio il tempo lo tieni tu: colpi a distanza regolare valgono doppio
+    const d = mt - quiet.last; b = quiet.n > 1 && d > .36 && d < 1.1 && Math.abs(d - quiet.gap) < .1; quiet.gap = d; quiet.last = mt; Object.assign(quiet, { k: 1, x: p.x + p.dir * 40, y: p.y - 60 }); Snd.fx('tamburo', quiet.n++ % 8);
+  } else { b = onBeat(); Snd.fx('slap', b); }
+  p.slap = .16; p.cd = .27; waves.push({ x: p.x + p.dir * 30, y: p.y - 50, dir: p.dir, t: 0, big: b, hit: [] });
   if (b) { addG(5); pop('A tempo!', p.x + p.dir * 40, p.y - 130, '#ffc21f'); }
 }
 function hurt(dir, pit) {
@@ -169,7 +185,7 @@ const active = q => q.k === 'n' || q.k === 'mov' || q.k === 'speaker' || q.k ===
 const solids = () => LEVEL.walls ? [...LEVEL.solid, ...LEVEL.walls.filter(w => !w.br)] : LEVEL.solid;
 const box = (x, y, w, h) => Math.abs(p.x - x) < w + p.w / 2 && p.y > y - h && p.y - p.h < y;
 function step(dt) {
-  if (F) mt += dt; for (const k of ['coy', 'buf', 'inv', 'slap', 'cd', 'hurt', 'comboT']) if (k !== 'comboT') p[k] = Math.max(0, p[k] - dt);
+  if (F) mt += dt; if (quiet) quiet.k = Math.max(0, quiet.k - dt / .7); for (const k of ['coy', 'buf', 'inv', 'slap', 'cd', 'hurt', 'comboT']) if (k !== 'comboT') p[k] = Math.max(0, p[k] - dt);
   comboT -= dt; if (comboT < 0) combo = 0;
   groove > 12 && addG(-dt * 1.3);
   rules(dt); const SO = solids(), VX = LEVEL.run * (mech.hold > 0 ? .45 : 1);
@@ -185,7 +201,7 @@ function step(dt) {
   // orizzontale
   p.x += p.vx * dt; const hw = p.w / 2;
   for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && p.y > b.y + 6 && p.y - p.h < b.y + b.h) { if (p.x < b.x + b.w / 2) p.x = b.x - hw; else p.x = b.x + b.w + hw; p.vx = 0; }
-  p.x = Math.max(p.x, -260); if (boss && !boss.dead) p.x = clamp(p.x, LEVEL.arena.a + 20, LEVEL.arena.b - 20); p.x = Math.min(p.x, LEVEL.arena.b + 170);
+  p.x = Math.max(p.x, -260); if (boss && !boss.dead) p.x = clamp(p.x, LEVEL.arena.a + 20, LEVEL.arena.b - 20); p.x = Math.min(p.x, LEVEL.end || LEVEL.arena.b + 170);
   // verticale
   const py = p.y, was = p.ground; p.y += p.vy * dt; p.ground = false; const ride = p.on; p.on = null;
   if (p.vy >= 0) {
@@ -200,8 +216,9 @@ function step(dt) {
   if (p.y > 1150) hurt(0, true);
 
   // oggetti
-  if (LEVEL.book && !S.book && box(LEVEL.book.x, LEVEL.book.y, 26, 70)) { S.book = 1; S.verses.push(0); Snd.fx('page'); say('book'); store(); }
+  if (LEVEL.book && !S.book && box(LEVEL.book.x, LEVEL.book.y, 26, 70)) { S.book = 1; if (!S.verses.includes(0)) S.verses.push(0); Snd.fx('page'); say('book'); store(); }
   if (LEVEL.walk && S.book && !S.walk && box(LEVEL.walk.x, LEVEL.walk.y + 40, 34, 90)) { S.walk = 1; state = 'talk'; say('walk', () => { Snd.S.mode = ID; groove = 30; Snd.S.level = 1; Snd.mix(); toggle(true); wipe.slow = 1; freeze = 2.2; }); store(); }
+  if (LEVEL.exit && S.walk && p.ground && Math.abs(p.x - LEVEL.exit.x) < 26 && Math.abs(p.y - LEVEL.exit.y) < 40) return levelEnd();
   if (!S.walk && p.x > 1420) { p.x = 1420; p.vx = 0; hint = S.book ? 'Qualcosa brilla su quelle casse' : 'Meglio non partire senza il taccuino'; }
   LEVEL.notes.forEach((n, i) => { if (!S.notes.includes(i) && box(n.x, n.y + 16, 18, 32)) { S.notes.push(i); Snd.fx('note', combo++); comboT = 1.2; addG(1.5); burst(n.x, n.y, 4, ['#ffc21f', '#fff1cf'], 200); } });
   for (const q of LEVEL.pages) if (!S.verses.includes(q.v) && box(q.x, q.y + 26, 22, 52)) { S.verses.push(q.v); Snd.fx('page'); burst(q.x, q.y, 16, HOT); pop('Nuovo verso nel taccuino', q.x, q.y - 60, '#ffc21f'); store(); }
@@ -227,7 +244,7 @@ function step(dt) {
     if (box(f.x, fy, 20, fh)) { if (p.vy > 60 && p.y < fy - fh * .35) { killFoe(f); p.vy = key.jump ? -880 : -620; p.jumped = false; p.sx = 1.2; p.sy = .8; } else hurt(p.x < f.x ? -1 : 1); }
   }
   foes = foes.filter(f => f.dead < 14);
-  if (!boss && !S.won && S.walk && p.x > LEVEL.arena.a + 250 && p.ground) { boss = { id: ID, x: LEVEL.arena.b - 170, y: 600, vx: 0, vy: 0, hp: LEVEL.boss.hp, st: 'intro', t: 0, dir: -1, n: 0, fl: 0, sq: 0 }; Snd.S.boss = true; Snd.mix(); say('boss', () => { boss.st = 'idle'; boss.t = 1; }); }
+  if (LEVEL.arena && !boss && !S.won && S.walk && p.x > LEVEL.arena.a + 250 && p.ground) { boss = { id: ID, x: LEVEL.arena.b - 170, y: 600, vx: 0, vy: 0, hp: LEVEL.boss.hp, st: 'intro', t: 0, dir: -1, n: 0, fl: 0, sq: 0 }; Snd.S.boss = true; Snd.mix(); say('boss', () => { boss.st = 'idle'; boss.t = 1; }); }
   if (boss) bossStep(dt);
 }
 function breakWall(w) { w.br = .001; Snd.fx(w.k === 'glass' ? 'glass' : w.k === 'gate' ? 'boom' : 'rip'); shake = 8; addG(6); burst(w.x + w.w / 2, w.y + w.h / 2, 22, w.k === 'glass' ? ['#ffffff', '#bfe8ff', '#ffd890'] : ['#fff6e0', '#f7ef3a', '#ff2f7a'], 480); }
@@ -270,13 +287,13 @@ function rules(dt) {
 const dust = n => { for (let i = 0; i < n; i++) parts.push({ x: p.x + (Math.random() - .5) * 30, y: p.y, vx: (Math.random() - .5) * 200, vy: -Math.random() * 90, t: .35, r: 6 + Math.random() * 5, c: F ? '#fff1cf' : '#b9bcc6' }); };
 function land(y) { p.y = y; p.vy = 0; p.ground = true; }
 function hitBoss(n) {
-  if (boss.sh) { pop('Gommoso', boss.x, boss.y - 300); return; } boss.hp -= n; boss.fl = .1; Snd.fx('pop'); addG(4); burst(boss.x - p.dir * 70, boss.y - 120, 8, HOT);
-  if (boss.hp <= 0) { boss.dead = .01; boss.vy = -900; boss.vx = 190; minis = []; shocks = []; Snd.fx('boom'); Snd.fx('page'); shake = 20; burst(boss.x, boss.y - 150, 40, HOT, 620); addG(40); setTimeout(() => { if (!boss) return; boss = null; Snd.S.boss = false; Snd.mix(); S.won = 1; if (!S.verses.includes(5)) S.verses.push(5); store(); say('won', () => openBook(true)); }, 2300); }
+  if (boss.sh) { pop('Gommoso', boss.x, boss.y - 300); return; } boss.hp -= n; boss.fl = .1; Snd.fx('pop'); if (quiet) { Object.assign(quiet, { k: 1, x: boss.x, y: boss.y - 130 }); Snd.fx('tamburo', boss.hp <= 0 ? 200 : 100); } addG(4); burst(boss.x - p.dir * 70, boss.y - 120, 8, HOT);
+  if (boss.hp <= 0) { boss.dead = .01; boss.vy = -900; boss.vx = 190; minis = []; shocks = []; Snd.fx('boom'); Snd.fx('page'); shake = 20; burst(boss.x, boss.y - 150, 40, HOT, 620); addG(40); if (quiet) setTimeout(() => { if (!boss) return; quiet = null; Snd.S.quiet = false; Snd.S.boss = false; Snd.S.mode = ID; Snd.S.level = 3; Snd.mix(); Snd.fx('on'); wipe = { t: 0, x: boss.x, y: boss.y - 60, to: true, slow: 1 }; shake = 10; }, 900); setTimeout(() => { if (!boss) return; boss = null; Snd.S.boss = false; Snd.mix(); S.won = 1; if (LEVEL.n) S.got[LEVEL.n] = 0; for (const v of [5, 1, 2, 3, 4]) if (!S.verses.includes(v) && (v === 5 || S.verses.length < 4)) S.verses.push(v); store(); say('won', () => openBook(true)); }, 2300); }
 }
 function bossStep(dt) {
   const b = boss; b.t -= dt; b.fl = Math.max(0, b.fl - dt); b.sq = Math.max(0, b.sq - dt * 3.5);
   if (b.dead) { b.vy += 700 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot = (b.rot || 0) + dt * 7; return; }
-  if (b.st === 'intro') return;
+  if (b.st === 'intro') return; if (b.shT > 0 && (b.shT -= dt) <= 0) b.sh = false;
   const B = LEVEL.boss, rage = b.hp < B.hp / 2, bg = B.g || 2300;
   if (b.st === 'idle') {
     b.dir = p.x < b.x ? -1 : 1;
@@ -286,7 +303,7 @@ function bossStep(dt) {
     if (b.y >= 600) { b.y = 600; b.sq = 1; shake = 14; Snd.fx('boom'); for (const d of [-1, 1]) { shocks.push({ x: b.x + d * 90, d, t: 0 }); if (B.echo) shocks.push({ x: b.x + d * 90, d, t: -B.echo }); } b.st = 'idle'; b.t = B.idle * (B.seq[b.n % B.seq.length] === 'h' ? .25 : rage ? .6 : 1); }
   } else if (b.st === 'throw') {
     if (b.t <= 0) { for (let i = 0; i < B.n + +rage; i++) minis.push({ x: b.x + b.dir * 60, y: b.y - 170, vx: b.dir * (170 + i * 435 / B.n), vy: -640 + i * 60, dead: 0 }); Snd.fx('bounce'); b.st = 'idle'; b.t = rage ? 1 : 1.5; }
-  } else if (b.st === 'shh' && b.t <= 0) { b.sh = true; if (F && !B.glass) { F = false; wipe = { t: 0, x: b.x, y: b.y - 130, to: false }; Snd.muffle(true); Snd.fx('off'); } b.st = 'idle'; b.t = 1.6; }
+  } else if (b.st === 'shh' && b.t <= 0) { b.sh = true; if (quiet) b.shT = 2.4; else if (F && !B.glass) { F = false; wipe = { t: 0, x: b.x, y: b.y - 130, to: false }; Snd.muffle(true); Snd.fx('off'); } b.st = 'idle'; b.t = 1.6; }
   if (box(b.x, b.y - 8, 68, 205)) { if (p.vy > 100 && p.y < b.y - 150) { p.vy = -820; p.jumped = false; hitBoss(2); } else if (p.inv <= 0) { hurt(p.x < b.x ? -1 : 1); if (b.st === 'idle') b.t = Math.max(b.t, 1.2); } }
   for (const s of shocks) { s.t += dt; if (s.t < 0) continue; s.x += s.d * B.sv * dt; if (Math.abs(p.x - s.x) < 34 && p.y > 566) hurt(s.d); } shocks = shocks.filter(s => s.t < 1.9 * 430 / B.sv);
   for (const m of minis) { m.vy += 1500 * dt; m.x += m.vx * dt; m.y += m.vy * dt; if (m.y > 590) { m.y = 590; m.vy = -430; m.b = (m.b || 0) + 1; if (m.b > 3) m.dead = 1; } if (!m.dead && Math.abs(p.x - m.x) < 32 && m.y > p.y - 85 && m.y < p.y + 12) { m.dead = 1; hurt(Math.sign(m.vx)); } } minis = minis.filter(m => !m.dead);
@@ -309,8 +326,7 @@ function hud() {
   if (boss && !boss.dead && boss.st !== 'intro') { const w = Math.min(420, W - 60), x = (W - w) / 2, y = W < 960 ? 178 : 60; rr(x, y, w, 14, 7); FS('#0f0418cc'); rr(x, y, Math.max(8, w * boss.hp / LEVEL.boss.hp), 14, 7); FS(boss.sh ? '#8fb4ff' : '#ff8a1c', boss.sh ? '#8fb4ff' : '#ff5a1c'); type(LEVEL.boss.name, W / 2, y - 20, 26, '#fff0cc'); }
   if (hint) { g.font = '600 20px Fredoka,sans-serif'; const w = g.measureText(hint).width + 44, y = touch ? H * (H > 900 ? .2 : .3) : H - 44; rr((W - w) / 2, y - 21, w, 42, 21); FS('#1a062acc'); g.fillStyle = '#fff0cc'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(hint, W / 2, y + 1); }
 }
-const HINTS = [[-300, 330, 'Frecce per muoverti', 'Usa le frecce qui sotto'], [330, 640, 'Spazio per saltare', 'Salta sulla cassa'], [1980, 2200, 'X per lo slap di basso: colpisci quando il cerchio pulsa', 'Slap quando il cerchio pulsa'], [2380, 2520, 'Tieni premuto Spazio in aria per planare', 'Tieni premuto Salta per planare'], [2740, 2900, 'Rimbalza sulla cassa a tempo per salire di più', 'Rimbalza a tempo per salire di più'], [3300, 3460, 'Tieni premuto Spazio per planare', 'Tieni premuto Salta per planare'], [4300, 4600, 'C per spegnere il walkman', 'Walkman per spegnere la musica'], [6200, 6360, 'Le piattaforme con gli occhi cambiano ogni due battiti', 'Le piattaforme con gli occhi vanno a tempo']];
-function hints() { hint = ''; if (state !== 'play' || boss) return; if (S.won) { hint = touch ? 'Apri il taccuino per finire la canzone' : 'N per aprire il taccuino e finire la canzone'; return; } for (const h of LEVEL.hints || HINTS) if (p.x > h[0] && p.x < h[1]) { if (h[4] && LEVEL.bells.some(q => q.g === h[4] && q.ok)) continue; if (h[0] === 4300 && ID === 'funk' && (!F || p.y < 420)) { if (p.y > 420) hint = 'Ora la cassa è vera. Sali!'; continue; } hint = touch ? h[3] : h[2]; } if (!S.walk && p.x > 1380) hint = S.book ? 'Qualcosa brilla su quelle casse' : 'Meglio non partire senza il taccuino'; if (!F && S.walk && !hint && (p.x < 4300 || ID !== 'funk')) hint = touch ? 'Walkman per riaccendere la musica' : 'C per riaccendere la musica'; }
+function hints() { hint = ''; if (state !== 'play' || boss) return; if (S.won) { hint = touch ? 'Apri il taccuino per finire la canzone' : 'N per aprire il taccuino e finire la canzone'; return; } for (const h of LEVEL.hints || []) if (p.x > h[0] && p.x < h[1]) { if (h[4] && LEVEL.bells.some(q => q.g === h[4] && q.ok)) continue; if (h[5] && (!F || p.y < h[5])) { if (p.y > h[5]) hint = 'Ora la cassa è vera. Sali!'; continue; } hint = touch ? h[3] : h[2]; } if (!S.walk && p.x > 1380) hint = S.book ? 'Qualcosa brilla su quelle casse' : 'Meglio non partire senza il taccuino'; if (!F && S.walk && !hint && (LEVEL.n !== 3 || p.x < 480)) hint = touch ? 'Walkman per riaccendere la musica' : 'C per riaccendere la musica'; }
 
 
 let zoom = 1;
@@ -318,8 +334,8 @@ const SONGLOOK = ['funk', 'dub', 'punk', 'jazz', 'funk'];
 function scene(dt) {
   const beatN = beat(), z = zoom, w = W / z, h = H / z, sh = calm ? 0 : shake * .7, idle = p.ground && Math.abs(p.vx) < 20;
   let wp = null; if (wipe) { const k = Math.min(1, wipe.t / (wipe.slow ? 2.1 : .55)); wp = { x: wipe.x, y: wipe.y, to: wipe.to, blk: wipe.blk, k: wipe.slow ? k ** 2.4 + .06 * k : k * k * (3 - 2 * k) }; }
-  Gfx.render({ T, F, wipe: wp, world: ID, mech, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: cam.x + (p.x - cam.x) * (1 - 1 / z) + (Math.random() - .5) * sh, y: cam.y + (p.y - 60 - cam.y) * (1 - 1 / z) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
-    fo: { t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && S.walk && state !== 'talk'), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
+  Gfx.render({ T, F, wipe: wp, world: ID, mech, quiet, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: cam.x + (p.x - cam.x) * (1 - 1 / z) + (Math.random() - .5) * sh, y: cam.y + (p.y - 60 - cam.y) * (1 - 1 / z) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
+    fo: { t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk'), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
   for (const q of pops) { g.globalAlpha = Math.min(1, q.t * 3); g.font = '27px Shrikhand,serif'; const l = g.measureText(q.s).width / 2 + 10; type(q.s, clamp(q.x - cam.x, l, Math.max(l, W - l)), q.y - cam.y - (1.1 - q.t) * 46, 27, q.c); } g.globalAlpha = 1;
 }
 function songDraw() {
@@ -351,23 +367,23 @@ function frame(now) {
   if (!window.NOLOOP) Gfx.pace(dt); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ov.width, ov.height); g.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
   if (state === 'title') return titleDraw(dt);
   if (state === 'play') { if (freeze > 0) { freeze -= dt; if (freeze <= 0) say('after'); } else { accu += dt; while (accu > 1 / 120 && state === 'play') { step(1 / 120); accu -= 1 / 120; } if (state !== 'play') accu = 0; } }
-  if (state === 'talk' && typed < curTxt.length) { const o = typed | 0; typed += dt * 48; if ((typed | 0) > o) { $('dTxt').textContent = curTxt.slice(0, typed | 0); if ((typed | 0) % 3 === 0) Snd.fx('talk', $('dWho').textContent === LEVEL.boss.name); } }
+  if (state === 'talk' && typed < curTxt.length) { const o = typed | 0; typed += dt * 48; if ((typed | 0) > o) { $('dTxt').textContent = curTxt.slice(0, typed | 0); if ((typed | 0) % 3 === 0) Snd.fx('talk', $('dWho').textContent === (LEVEL.boss || {}).name); } }
   for (const q of parts) { q.t -= dt; q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; } parts = parts.filter(q => q.t > 0); for (const q of pops) q.t -= dt; pops = pops.filter(q => q.t > 0);
   // telecamera
   let tx = p.x - W * .42 + p.dir * W * .07; if (boss || S.won || song) tx = clamp(p.x - W / 2, LEVEL.arena.a - 40, Math.max(LEVEL.arena.a - 40, LEVEL.arena.b + 40 - W)); if (song) tx = p.x - W / 2; tx = Math.max(-300, tx);
   cam.x += (tx - cam.x) * (1 - Math.exp(-dt * 5)); cam.y += (camY() - cam.y) * (1 - Math.exp(-dt * 6));
-  zoom += ((state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : W > 900 ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book') hud();
+  zoom += ((state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : W > 900 ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book' && state !== 'done') { hud(); if (card > 0) { card -= dt; g.globalAlpha = clamp(Math.min(card * 1.6, (3.4 - card) * 3), 0, 1); type(LEVEL.boss ? 'Boss' : `Livello ${LEVEL.n}`, W / 2, H * .2, 24, '#ffc21f'); type(LEVEL.name, W / 2, H * .2 + 44, 52, '#fff1cf'); g.globalAlpha = 1; } }
 }
-window.ferry = { tick(ms) { frame(last + ms); }, p, key, press, release, get S() { return S; }, get state() { return state; }, get F() { return F; }, get boss() { return boss; }, get shocks() { return shocks; }, get foes() { return foes; }, start, enter, mech, get ID() { return ID; }, get ready() { return ready; }, warp(x, y) { p.x = x; p.y = y; p.vx = p.vy = 0; cam.x = x - W * .4; }, sim(n) { for (let i = 0; i < n && state === 'play'; i++) { step(1 / 120); if (wipe) wipe.t += 1 / 120; } } };
+window.ferry = { tick(ms) { frame(last + ms); }, p, key, press, release, get S() { return S; }, get state() { return state; }, get F() { return F; }, get boss() { return boss; }, get quiet() { return quiet; }, get shocks() { return shocks; }, get foes() { return foes; }, start, enter, mech, get ID() { return ID; }, get ready() { return ready; }, warp(x, y) { p.x = x; p.y = y; p.vx = p.vy = 0; cam.x = x - W * .4; }, sim(n) { for (let i = 0; i < n && state === 'play'; i++) { step(1 / 120); if (wipe) wipe.t += 1 / 120; } } };
 g.canvas.style.pointerEvents = 'none';
-let ready = false, gfxOn = false;
+let ready = false, gfxOn = false, tuned = '';
 async function build() {
-  const bar = $('bar'), sayP = v => new Promise(r => { bar.style.width = v * 100 + '%'; setTimeout(r, 0); }), B = [$('bPlay'), $('bCont'), $('bMap')]; $('load').hidden = false; B.forEach(b => b.disabled = true); $('loadT').textContent = `Costruisco ${INFO(ID)[2]}`; ready = false;
+  const bar = $('bar'), sayP = v => new Promise(r => { bar.style.width = v * 100 + '%'; setTimeout(r, 0); }), B = [$('bPlay'), $('bCont'), $('bMap')]; $('load').hidden = false; B.forEach(b => b.disabled = true); $('loadT').textContent = `Costruisco ${LEVEL.name || INFO(ID)[2]}`; ready = false;
   try {
     if (window.NOGFX) Gfx.render = Gfx.pace = Gfx.portrait = () => { };
     else { if (!gfxOn) { await Gfx.init(cv, v => sayP(v * .2)); gfxOn = true; } await Gfx.load(ID, v => sayP(.2 + v * .5)); size(); }
   } catch (e) { console.error(e); $('loadT').textContent = gfxOn ? 'Questo mondo non si è aperto. Ricarica la pagina.' : 'Serve un browser con la grafica 3D (WebGL 2) attiva.'; $('bMap').disabled = false; return; }
-  $('loadT').textContent = 'Accordo gli strumenti'; DSP.drop(); Snd.tempo(ID); const K = DSP.keys(ID); let t = performance.now(); for (let i = 0; i < K.length; i++) { DSP.get(K[i]); if (performance.now() - t > 40) { await sayP(.7 + .3 * i / K.length); t = performance.now(); } }
+  $('loadT').textContent = 'Accordo gli strumenti'; if (tuned !== ID) DSP.drop(); tuned = ID; Snd.tempo(ID, LEVEL.bpm, LEVEL.form); const K = DSP.keys(ID); let t = performance.now(); for (let i = 0; i < K.length; i++) { DSP.get(K[i]); if (performance.now() - t > 40) { await sayP(.7 + .3 * i / K.length); t = performance.now(); } }
   $('load').hidden = true; B.forEach(b => b.disabled = false); ready = true; last = performance.now();
 }
 title(); build().then(() => requestAnimationFrame(frame));

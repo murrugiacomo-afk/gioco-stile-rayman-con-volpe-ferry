@@ -1,7 +1,6 @@
 'use strict';
-/* Gli altri cinque mondi. Stessa forma di LEVEL; ognuno ha una regola sua (vedi rules() in game.js). */
+/* Tutti i livelli. Il funk è diviso in sette (LEVELS.funk è una lista); gli altri mondi hanno una regola sua (vedi rules() in game.js). */
 const LEVELS = (() => {
-  LEVEL.verses = VERSES; const L0 = LEVEL;
   function world(id, o, build) {
     const solid = [], plat = [], notes = [], foes = [], decor = [], spk = [], pages = [], cps = [], walls = [], pads = [], zia = [], vents = [], bells = [];
     build({
@@ -11,7 +10,7 @@ const LEVELS = (() => {
       V: (x, y) => pages.push({ x, y, v: pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), W: (x, y, w, h) => vents.push({ x, y, w, h }), B: (g, x1, y1, x2, y2, gx, gy, gh) => { bells.push({ x: x1, y: y1, g }, { x: x2, y: y2, g }); walls.push({ k: 'gate', x: gx, y: gy, w: 34, h: gh, br: 0, g }); }, Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }),
     });
     const used = [...cps, ...zia, ...pads, ...walls, ...spk, ...bells, ...vents]; let n = 0;
-    for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90) && Math.abs(x - o.door.x) > 215) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % 6, i: n++ });
+    for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90) && !(o.door && Math.abs(x - o.door.x) < 215) && !(o.exit && Math.abs(x - o.exit.x) < 170)) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % (o.dk || 6), i: n++ });
     const last = solid[solid.length - 1];
     return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, vents, bells, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
   }
@@ -137,7 +136,73 @@ const LEVELS = (() => {
       P('beat', 5430, 240, 130, { i: 0 }); P('beat', 5620, 300, 130, { i: 1 }); P('mov', 5830, 360, 130, { ax: 60 }); V(5890, 215); N(5495, 180); N(5685, 240);
       G(6050, 600, 2500); C(6150, 600); M('glass', 6320, 350, 30, 250); T(6480, 600, 70); T(6640, 600, 50); Z(6770, 600); C(6900, 600); N(6380, 540, 3); P('lift', 7200, 600, 140, { ay: 170 }); P('lift', 7700, 600, 140, { ay: 170 });
     });
-  return { funk: L0, dub, punk, jazz, techno, opera };
+  /* Mondo 1, Groovopoli: sei livelli e, al settimo, il boss nel silenzio. Ogni livello insegna una cosa sola, l'ultimo le mescola. */
+  const FK = (n, zone, name, o, build) => world('funk', { n, zone, name, dk: 4, arena: null, door: null, boss: null, titleX: 330, hot: ['#ffc21f', '#e5197d', '#0fb5a6', '#ff7a1a'], verses: VERSES, talk: { ...TALK, ...o.talk }, ...o, talk: { ...TALK, ...o.talk } }, build);
+  const ex = (x, y = 600) => ({ exit: { x, y }, end: x + 150 });
+  const funk = [
+    FK(1, 'vicolo', 'Il vicolo', { ...ex(5120), titleX: 1735, book: { x: 700, y: 545 }, walk: { x: 1195, y: 405 }, bpm: 102, form: 'ABCD',
+      hints: [[-300, 330, 'Frecce per muoverti', 'Usa le frecce qui sotto'], [330, 640, 'Spazio per saltare', 'Salta sulla cassa'], [1980, 2200, 'X per lo slap di basso: colpisci quando il cerchio pulsa', 'Slap quando il cerchio pulsa']] },
+      ({ G, P, N, T, V, C, Z }) => {
+        G(-900, 600, 3000); G(560, 545, 90, 55); G(980, 520, 150, 80); G(1130, 470, 130, 130); C(1640, 600); Z(1890, 600);
+        N(1700, 540, 5); G(2100, 540, 400); T(2300, 540, 130); N(2510, 470, 4, 40, 70); G(2660, 600, 620); T(2960, 600, 150); N(2760, 540, 4); C(2740, 600);
+        G(3440, 500, 260); N(3300, 480, 3, 46, 50); G(3830, 400, 300); N(3860, 350, 4); T(4010, 400, 80); P('n', 3560, 270, 170); N(3590, 225, 3); G(4270, 600, 2300); C(4350, 600); T(4640, 600, 130); N(4480, 540, 8);
+      }),
+    FK(2, 'giardino', 'Il giardino dei vinili', { ...ex(6260), bpm: 106, form: 'BCAC',
+      hints: [[1150, 1300, 'Rimbalza sulla cassa a tempo per salire di più', 'Rimbalza a tempo per salire di più'], [1480, 1760, 'Tieni premuto Spazio in aria per planare', 'Tieni premuto Salta per planare']],
+      talk: { intro: [['Ferry', 'Un giardino che cresce sui dischi. Annaffiano con le casse, evidentemente.']], zia1: [['Zia Vinile', 'Le casse rimbalzano, ricciolone. Atterraci sul battito e voli il doppio.'], ['Zia Vinile', 'Se il vuoto è largo, tieni premuto il salto: la coda fa da ombrello.']] } },
+      ({ G, P, N, T, L, V, C, Z }) => {
+        G(-900, 600, 1900); C(60, 600); Z(280, 600); T(680, 600, 120); N(480, 540, 4); N(1010, 500, 3, 44, 50); G(1150, 600, 520); P('speaker', 1230, 540, 120); P('n', 1420, 320, 230); N(1440, 270, 4); T(1530, 600, 80);
+        N(1720, 440, 8, 52, 60); L(1890, 270, 90); G(2150, 600, 640); C(2230, 600); T(2420, 600, 80); P('speaker', 2590, 540, 120); G(2790, 330, 400); T(3010, 330, 90); N(2630, 420); N(2630, 350);
+        N(3240, 330, 8, 50, 20); L(3420, 200, 80); G(3680, 480, 360); C(3760, 480); P('speaker', 4150, 500, 120); P('speaker', 4450, 460, 120); P('speaker', 4750, 420, 120); V(4510, 130); N(4300, 300, 2); N(4600, 260, 2); L(4660, 250, 60);
+        G(5000, 360, 520); C(5080, 360); T(5300, 360, 110); G(5660, 600, 2200); T(5900, 600, 100); N(5540, 400, 5, 46, 30);
+      }),
+    FK(3, 'tetti', 'I tetti', { ...ex(6250), bpm: 110, form: 'ABAC',
+      hints: [[480, 790, 'C per spegnere il walkman', 'Walkman per spegnere la musica', 0, 420], [1080, 1340, 'Accendi e spegni a mezz\'aria: C', 'Accendi e spegni a mezz\'aria'], [3780, 3960, 'Musica, silenzio, musica: sali', 'Musica, silenzio, musica: sali']],
+      talk: { intro: [['Ferry', 'I tetti! Papà veniva qui a stonare. Diceva che la luna non si lamenta.']], zia1: TALK.zia2 } },
+      ({ G, P, N, T, L, V, C, S, Z }) => {
+        G(-900, 600, 1700); C(60, 600); Z(330, 600); P('s', 640, 495, 120); G(800, 400, 300); N(880, 350, 3); C(860, 400);
+        P('f', 1185, 400, 130); P('s', 1395, 400, 130); P('f', 1605, 365, 130); P('s', 1815, 400, 130); N(1250, 345); N(1460, 345); N(1670, 310); N(1880, 345);
+        G(2020, 440, 500); C(2100, 440); T(2320, 440, 90); P('s', 2210, 325, 120); P('s', 2350, 205, 130); V(2415, 145); G(2660, 380, 300); T(2830, 380, 80); N(2990, 330, 7, 50, 20); L(3150, 180, 80);
+        G(3380, 500, 440); C(3460, 500); T(3620, 500, 90); P('f', 3860, 390, 130); P('s', 4030, 270, 130); P('f', 4200, 180, 130); N(3925, 340); N(4095, 220); N(4265, 130);
+        G(4410, 150, 380); C(4490, 150); T(4650, 150, 80); N(4850, 160, 9, 50, -60); L(5030, 380, 70); G(5300, 600, 2200); S(5560, 600); T(5800, 600, 90); C(5380, 600);
+      }),
+    FK(4, 'cisterna', 'La cisterna', { ...ex(6420), bpm: 98, form: 'DBDC',
+      hints: [[620, 800, 'I tamburi affondano piano: non dormirci sopra', 'I tamburi affondano piano'], [1860, 2000, 'Le piattaforme luminose cambiano ogni due battiti', 'Le piattaforme luminose vanno a tempo']],
+      talk: { intro: [['Ferry', 'Ehi! ...ehi ...ehi. Bello, qui rispondono tutti. Peccato che siano tutti me.']], zia1: [['Zia Vinile', 'Sotto la città il ritmo gocciola. Le pietre che brillano vanno e vengono: due battiti ciascuna.'], ['Zia Vinile', 'Ascolta, conta, salta. In quest\'ordine, tesoro.']] } },
+      ({ G, P, N, T, L, V, C, S, Z }) => {
+        G(-900, 600, 1700); C(60, 600); Z(320, 600); T(600, 600, 90); P('boa', 890, 600, 130); P('boa', 1110, 590, 130); P('boa', 1330, 580, 130); N(955, 520); N(1175, 510); N(1395, 500); G(1550, 600, 430); C(1630, 600); T(1800, 600, 80);
+        P('beat', 2070, 500, 130, { i: 0 }); P('beat', 2260, 440, 130, { i: 1 }); P('beat', 2450, 380, 130, { i: 0 }); P('beat', 2640, 330, 130, { i: 1 }); N(2135, 440); N(2325, 380); N(2515, 320); N(2705, 270); L(2420, 170, 90);
+        G(2850, 300, 360); C(2930, 300); T(3080, 300, 70); P('mov', 3380, 330, 140, { ax: 90 }); P('mov', 3660, 380, 130, { ay: 80 }); N(3400, 260, 3); G(3870, 560, 420); C(3950, 560); T(4130, 560, 80);
+        P('n', 4360, 530, 130); P('beat', 4570, 450, 130, { i: 0 }); P('beat', 4760, 400, 130, { i: 1 }); P('boa', 4960, 420, 130); V(4825, 255); N(4425, 460); N(4635, 390); N(5025, 350);
+        G(5170, 420, 320); C(5250, 420); T(5380, 420, 60); L(5600, 330, 60); G(5640, 600, 2300); T(5950, 600, 120); N(5500, 450, 4, 44, 40); C(5730, 600);
+      }),
+    FK(5, 'ottoni', 'L\'officina degli ottoni', { ...ex(6400), bpm: 114, form: 'ADCA',
+      hints: [[600, 900, 'Plana sul vapore: ti porta su', 'Plana sul vapore: ti porta su']],
+      talk: { intro: [['Ferry', 'Trombe grosse come case. E soffiano. FORTE.']], zia1: [['Zia Vinile', 'Qui si accordano gli ottoni di mezza città. Buttati sul soffio e apri la coda: ti porta su lui.']] } },
+      ({ G, P, N, T, L, V, C, S, W, Z }) => {
+        G(-900, 600, 1700); C(60, 600); Z(420, 600); W(870, 650, 190, 430); N(965, 520); N(965, 430); N(965, 340); G(1140, 330, 400); C(1220, 330); T(1390, 330, 90); N(1590, 380, 3, 44, 40);
+        G(1740, 600, 500); C(1810, 600); T(1950, 600, 70); T(2110, 600, 60); W(2300, 660, 190, 520); P('n', 2540, 250, 150); N(2395, 480); N(2395, 370); N(2570, 205, 3); L(2620, 130, 60); W(2760, 600, 190, 480); N(2855, 300); G(3010, 210, 360); C(3090, 210); T(3230, 210, 70);
+        N(3410, 260, 7, 50, 10); G(3820, 600, 460); C(3900, 600); S(4060, 600); P('mov', 4350, 480, 140, { ay: 100 }); W(4590, 650, 190, 560); V(4685, 95); N(4685, 420); N(4685, 300); N(4685, 200); G(4850, 190, 330); C(4920, 190); T(5070, 190, 60);
+        N(5230, 260, 6, 50, 10); G(5500, 600, 2300); P('speaker', 5700, 540, 120); P('n', 5860, 300, 160); N(5880, 250, 3); T(6000, 600, 110); C(5580, 600);
+      }),
+    FK(6, 'cattedrale', 'La cattedrale disco', { ...ex(7520), bpm: 118, form: 'CBCD',
+      hints: [[5000, 5180, 'Spegni solo per la seconda!', 'Spegni solo per la seconda!']],
+      talk: { intro: [['Ferry', 'Una chiesa con la sfera a specchi. Qui pregano da ballare.']], zia1: [['Zia Vinile', 'Tutto quello che hai imparato, volpino, tutto insieme. E in ghingheri.']], zia2: TALK.zia3 } },
+      ({ G, P, N, T, L, V, C, S, W, Z }) => {
+        G(-900, 600, 1500); C(60, 600); Z(260, 600); P('speaker', 450, 540, 120); G(700, 330, 300); C(780, 330); T(890, 330, 60); P('beat', 1090, 330, 130, { i: 0 }); P('beat', 1290, 280, 130, { i: 1 }); N(1155, 270); N(1355, 220); L(1280, 120, 80);
+        G(1500, 260, 300); C(1580, 260); P('f', 1890, 260, 130); P('s', 2100, 260, 130); P('f', 2310, 230, 130); N(1955, 200); N(2165, 200); N(2375, 170); G(2540, 300, 370); C(2610, 300); T(2760, 300, 80);
+        W(2990, 560, 190, 460); N(3085, 330); N(3085, 230); G(3260, 120, 270); C(3330, 120); N(3570, 160, 9, 52, 10); L(3780, 400, 80); G(4060, 600, 480); C(4140, 600); T(4270, 600, 60); S(4400, 600);
+        P('mov', 4640, 500, 130, { ax: 60 }); P('beat', 4860, 430, 130, { i: 0 }); P('s', 5050, 410, 130); P('beat', 5240, 360, 130, { i: 1 }); N(4925, 370); N(5115, 350); N(5305, 300); G(5450, 330, 350); C(5530, 330); T(5670, 330, 60);
+        P('speaker', 5890, 500, 120); N(5950, 380); N(5950, 300); G(6110, 280, 320); C(6190, 280); V(6340, 120); P('n', 6290, 185, 110); G(6570, 600, 2300); C(6650, 600); T(6900, 600, 100); T(7120, 600, 70); Z(7300, 600);
+      }),
+    FK(7, 'silenzio', 'La piazza muta', { ...arena(820), quiet: 1, form: 'ABCD', bpm: 108,
+      boss: { name: 'Il Gran Tappo', hp: 24, v: 1060, vx: 430, sv: 430, n: 3, idle: 1.35, seq: 'HTHHS', shh: 'Shhhhh' },
+      hints: [[200, 800, 'Qui la musica non arriva. L\'unico suono sei tu: X', 'Qui la musica non arriva. L\'unico suono sei tu: Slap']],
+      talk: { intro: [['Ferry', '...'], ['Ferry', 'Il walkman gira, ma non esce niente. Nemmeno i miei passi.'], ['Ferry', 'Se qui non c\'è musica, la faccio io. Un colpo alla volta.']],
+        boss: [['Il Gran Tappo', 'Senti che bel niente. L\'ho fatto io.'], ['Ferry', 'Rivoglio la musica. E i miei genitori!']] } },
+      ({ G, C }) => { G(-900, 600, 4300); C(60, 600); }),
+  ];
+  return { funk, dub, punk, jazz, techno, opera };
 })();
 /* Quando tutti e sei i mondi hanno la loro canzone. */
 const FINALE = [['Ferry', 'Funk, dub, punk, jazz, techno, opera... il nastro è di nuovo intero!'], ['Mamma', 'Ferry! Fatti vedere. Sei cresciuto. E la parrucca? E la cresta? E le scarpe ancora slacciate!'], ['Papà', 'Volpino... abbiamo sentito tutto. Ogni verso. Eravamo il nastro su cui cantavi.'], ['Ferry', 'Quindi non vi ho cercato. Vi ho... registrato?'], ['Mamma', 'Andiamo a casa. La cucina deve ricominciare a cantare.'], ['Ferry', 'Un attimo. Mi allaccio le scarpe. No. Andiamo e basta.']];

@@ -81,3 +81,5 @@ input{flex:1 1 200px;font:inherit;color:#2b1220;background:#fffaf0;border:2px so
 @media(max-width:480px){#dlg{grid-template-columns:1fr}#dlg button{justify-self:end}}
 
 .world .row{display:flex;gap:10px;flex-wrap:wrap}.world .sec{background:#0008;color:#fff}.world.done h3::after{content:" ✓"}
+.world .lv{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;margin:0 0 14px;padding:0}.world .lv li:last-child{grid-column:span 2}.world .lv button{width:100%;min-height:48px;padding:0 6px;background:#0009;color:#fff}.world .lv .ok{background:#ffc21f;color:#2b0b3f}
+#done p{font-size:19px;margin:0 0 18px}
