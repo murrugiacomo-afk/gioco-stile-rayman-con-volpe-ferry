@@ -38,7 +38,7 @@ function place(dopo) { // dopo = si riprende una partita: prima del primo checkp
   const c = S.cp >= 0 ? LEVEL.cps[S.cp] : so ? { x: q.x, y: so.y } : { x: 60, y: 600 };
   Object.assign(p, { x: c.x, y: c.y, vx: 0, vy: 0, hp: 4, inv: 1, on: null, hurt: 0, lock: 0, dir: 1, safe: { x: c.x, y: c.y } }); cam.x = p.x - W * .4; cam.y = camY();
 }
-const camY = () => { const lim = 600 + H * (H > 900 ? .34 : .2) - H; return Math.min(lim, p.y - H * .66); };
+const camY = () => { const dita = touch && H <= 900, lim = 600 + H * (H > 900 ? .34 : dita ? .33 : .2) - H; return Math.min(lim, p.y - H * (dita ? .6 : .66)); }; // col tocco in orizzontale il terreno sta sopra i pulsanti
 function start(cont) {
   Snd.init(); if (!cont) { const k = S; S = fresh(); S.own = k.own; if (LEVEL.n) { S.max = Math.max(k.max || 1, LEVEL.n); S.got = k.got || {}; S.end = k.end; S.verses = k.verses; if (LEVEL.n > 1 && !S.verses.includes(0)) S.verses.unshift(0); } }
   vivo = true; spawnWorld(); place(cont); F = !!S.walk; groove = S.walk ? 30 : 0; quiet = LEVEL.quiet && !S.won ? { k: 0, x: 0, y: 0, n: 0, last: 0, gap: 0 } : null; Snd.S.quiet = !!quiet; card = LEVEL.n ? 3.4 : 0; Snd.S.mode = quiet ? 'mute' : S.walk ? ID : 'sad'; Snd.S.level = S.walk ? 1 : 0; Snd.muffle(false); wipe = null; show(null); state = 'play';
