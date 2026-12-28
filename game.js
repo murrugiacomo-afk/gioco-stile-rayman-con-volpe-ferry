@@ -180,6 +180,25 @@ function hurt(dir, pit) {
 function die() { place(); spawnWorld(); if (S.walk && !F) toggle(true); Snd.mix(); wipe = { t: 0, x: p.x, y: p.y - 45, to: F, blk: 1 }; pop('Pile cambiate. Si riparte!', p.x, p.y - 150); }
 function killFoe(f) { f.dead = 1; f.vy = -520; f.vx = p.dir * 260; Snd.fx('pop'); addG(8); burst(f.x, f.y - 35, 10, HOT); }
 
+/* ---------- vita di Ferry: solo recitazione, la fisica non la legge mai ---------- */
+const act = { idle: 0, land: 0, turn: 0, skid: 0, trip: 0, edge: 0, joy: 0, scare: 0, tired: 0, run: 0, look: null, d: 1, x0: 0, n: 0 };
+function living(dt, was, vy0) {
+  const a = act, go = (key.right ? 1 : 0) - (key.left ? 1 : 0), v = Math.abs(p.vx);
+  for (const k of ['land', 'turn', 'skid', 'trip', 'joy', 'scare']) a[k] = Math.max(0, a[k] - dt);
+  a.idle = p.ground && v < 20 && !go && p.slap <= 0 && p.hurt <= 0 ? a.idle + dt : 0;
+  if (p.dir !== a.d) { a.d = p.dir; a.turn = .22; }
+  if (p.ground && v > 200 && (!go || go * p.vx < 0)) a.skid = .18;
+  if (p.ground && !was) { a.land = .32; a.hit = clamp(vy0 / 1000, 0, 1); if (vy0 > 850 && v > 200) a.trip = .5; } // atterra forte correndo: inciampa
+  a.run = p.ground && v > 250 ? a.run + dt : p.ground ? 0 : a.run; if (a.run > 5) { a.run = 0; a.trip = .5; } // corre da troppo: si pesta i lacci
+  const under = x => [...solids(), ...LEVEL.plat.filter(active), ...mech.ghosts.filter(z => z.st)].some(b => x > b.x && x < b.x + b.w && Math.abs(b.y - p.y) < 12);
+  a.edge = p.ground && v < 20 ? (under(p.x) ? 0 : under(p.x - 16) ? 1 : under(p.x + 16) ? -1 : 0) : 0; // lato del vuoto
+  const n = S.notes.length + S.verses.length * 100; if (n > a.n && a.n) a.joy = n - a.n >= 100 ? 1.4 : .35; a.n = n;
+  let best = 420, t = null; const see = (x, y, w) => { const d = Math.hypot(x - p.x, y - p.y + 50) * w; if (d < best) { best = d; t = { x: x - p.x, y: y - p.y + 50 }; } };
+  if (boss && !boss.dead) t = { x: boss.x - p.x, y: boss.y - 130 - p.y + 50 }; else { for (const f of foes) if (!f.dead) see(f.x, f.y - 50, .7); for (const q of LEVEL.pages) if (!S.verses.includes(q.v)) see(q.x, q.y, .6); }
+  a.look = t; if (foes.some(f => !f.dead && Math.abs(f.x - p.x) < 130 && Math.abs(f.y - p.y) < 90)) a.scare = .3;
+  a.tired = p.hp <= 1 ? 1 : 0;
+}
+
 /* ---------- simulazione ---------- */
 const ES = 1.45; // stazza dei nemici
 const active = q => q.k === 'n' || q.k === 'mov' || q.k === 'speaker' || q.k === 'boa' || q.k === 'lift' || (q.k === 'rip' ? q.rip < .5 : q.k === 's' ? !F : F && (q.k === 'beat' ? (Math.floor(beat() / 2 / LEVEL.pb) & 1) === q.i : q.k === 'var' ? mech.v === q.i : q.k === 'loop' ? mech.on[q.i] : true));
@@ -206,7 +225,7 @@ function step(dt) {
   for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && p.y > b.y + 6 && p.y - p.h < b.y + b.h) { if (p.x < b.x + b.w / 2) p.x = b.x - hw; else p.x = b.x + b.w + hw; p.vx = 0; }
   p.x = Math.max(p.x, -260); if (boss && !boss.dead) p.x = clamp(p.x, LEVEL.arena.a + 20, LEVEL.arena.b - 20); p.x = Math.min(p.x, LEVEL.end || LEVEL.arena.b + 170);
   // verticale
-  const py = p.y, was = p.ground; p.y += p.vy * dt; p.ground = false; const ride = p.on; p.on = null;
+  const vy0 = p.vy, py = p.y, was = p.ground; p.y += p.vy * dt; p.ground = false; const ride = p.on; p.on = null;
   if (p.vy >= 0) {
     for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && py <= b.y + 7 && p.y >= b.y) { land(b.y); if (p.x - 50 > b.x && p.x + 50 < b.x + b.w && !boss && !LEVEL.spk.some(s => Math.abs(s.x + s.w / 2 - p.x) < 130)) p.safe = { x: p.x, y: b.y }; }
     if (!p.ground) for (const q of [...LEVEL.plat, ...mech.ghosts.filter(z => z.st)]) if ((q.gh || active(q)) && p.x + 12 > q.x && p.x - 12 < q.x + q.w && (py <= q.y + (ride === q ? 14 : 7) && p.y >= q.y || !p.lift && lip(q.y))) {
@@ -216,6 +235,7 @@ function step(dt) {
   } else for (const b of SO) if (p.x + hw > b.x && p.x - hw < b.x + b.w && p.y - p.h < b.y + b.h && py - p.h >= b.y + b.h) { p.y = b.y + b.h + p.h; p.vy = 0; }
   p.front = [...LEVEL.plat, ...mech.ghosts.filter(z => z.st)].some(q => (q.gh || active(q)) && p.x + 26 > q.x && p.x - 26 < q.x + q.w && p.y > q.y + 6 && p.y - p.h - 24 < q.y + 34) ? 1 : 0; // sta passando davanti a una piattaforma
   if (p.ground && !was && py < p.y) { p.sx = 1.2; p.sy = .82; dust(4); }
+  living(dt, was, vy0);
   p.sx += (1 - p.sx) * dt * 12; p.sy += (1 - p.sy) * dt * 12; p.ph += p.vx * p.dir * dt * .036;
   if (p.y > 1150) hurt(0, true);
 
@@ -339,7 +359,7 @@ function scene(dt) {
   const beatN = beat(), z = zoom, w = W / z, h = H / z, sh = calm ? 0 : shake * .7, idle = p.ground && Math.abs(p.vx) < 20;
   let wp = null; if (wipe) { const k = Math.min(1, wipe.t / (wipe.slow ? 2.1 : .55)); wp = { x: wipe.x, y: wipe.y, to: wipe.to, blk: wipe.blk, k: wipe.slow ? k ** 2.4 + .06 * k : k * k * (3 - 2 * k) }; }
   Gfx.render({ T, F, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: cam.x + (p.x - cam.x) * (1 - 1 / z) + (Math.random() - .5) * sh, y: cam.y + (p.y - 60 - cam.y) * (1 - 1 / z) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
-    fo: { front: p.front, t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk'), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
+    fo: { act, lead: state === 'done' || S.won ? 1 : 0, talk: state === 'talk', front: p.front, t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk'), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
   for (const q of pops) { g.globalAlpha = Math.min(1, q.t * 3); g.font = '27px Shrikhand,serif'; const l = g.measureText(q.s).width / 2 + 10; type(q.s, clamp(q.x - cam.x, l, Math.max(l, W - l)), q.y - cam.y - (1.1 - q.t) * 46, 27, q.c); } g.globalAlpha = 1;
 }
 function songDraw() {
@@ -378,7 +398,7 @@ function frame(now) {
   cam.x += (tx - cam.x) * (1 - Math.exp(-dt * 5)); cam.y += (camY() - cam.y) * (1 - Math.exp(-dt * 6));
   zoom += ((state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : W > 900 ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book' && state !== 'done') { hud(); if (card > 0) { card -= dt; g.globalAlpha = clamp(Math.min(card * 1.6, (3.4 - card) * 3), 0, 1); type(LEVEL.boss ? 'Boss' : `Livello ${LEVEL.n}`, W / 2, H * .2, 24, '#ffc21f'); type(LEVEL.name, W / 2, H * .2 + 44, 52, '#fff1cf'); g.globalAlpha = 1; } }
 }
-window.ferry = { tick(ms) { frame(last + ms); }, p, key, press, release, get S() { return S; }, get state() { return state; }, get F() { return F; }, get boss() { return boss; }, get quiet() { return quiet; }, get shocks() { return shocks; }, get foes() { return foes; }, start, enter, mech, get ID() { return ID; }, get ready() { return ready; }, warp(x, y) { p.x = x; p.y = y; p.vx = p.vy = 0; cam.x = x - W * .4; }, sim(n) { for (let i = 0; i < n && state === 'play'; i++) { step(1 / 120); if (wipe) wipe.t += 1 / 120; } } };
+window.ferry = { act, tick(ms) { frame(last + ms); }, p, key, press, release, get S() { return S; }, get state() { return state; }, get F() { return F; }, get boss() { return boss; }, get quiet() { return quiet; }, get shocks() { return shocks; }, get foes() { return foes; }, start, enter, mech, get ID() { return ID; }, get ready() { return ready; }, warp(x, y) { p.x = x; p.y = y; p.vx = p.vy = 0; cam.x = x - W * .4; }, sim(n) { for (let i = 0; i < n && state === 'play'; i++) { step(1 / 120); if (wipe) wipe.t += 1 / 120; } } };
 g.canvas.style.pointerEvents = 'none';
 let ready = false, gfxOn = false, tuned = '';
 async function build() {
