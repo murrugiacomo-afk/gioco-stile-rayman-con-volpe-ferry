@@ -24,6 +24,7 @@
     <button id="bPlay" class="big">Gioca</button>
     <button id="bCont" hidden>Continua</button>
     <button id="bMap">I mondi</button>
+    <button id="bFilm">Il filmato</button>
     <div id="load" hidden><p id="loadT">Costruisco Groovopoli</p><div><i id="bar"></i></div></div>
     <p class="hint" id="where"></p>
   </div>
@@ -71,6 +72,7 @@
   <div id="worlds"></div>
 </section>
 
+<div id="film" hidden><canvas></canvas><p id="filmT" aria-live="polite"><b></b><span></span></p><button id="filmX">Salta</button></div>
 <div id="dlg" hidden role="dialog" aria-live="polite"><b id="dWho"></b><p id="dTxt"></p><button id="dNext">Avanti</button></div>
 
 <script src="three.min.js"></script>
@@ -87,6 +89,8 @@
 <script src="models.js"></script>
 <script src="scenery.js"></script>
 <script src="world.js"></script>
+<script src="voci.js"></script>
+<script src="filmato.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

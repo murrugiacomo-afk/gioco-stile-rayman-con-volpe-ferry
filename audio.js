@@ -49,7 +49,7 @@ const Snd = (() => {
   function osc(type, f, t, d, peak, o = {}) { const n = ctx.createOscillator(), g = ctx.createGain(); n.type = type; n.frequency.setValueAtTime(f, t); if (o.to) n.frequency.exponentialRampToValueAtTime(o.to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + (o.a || .005)); g.gain.exponentialRampToValueAtTime(.0001, t + d); let e = n; if (o.f) { e = ctx.createBiquadFilter(); e.type = o.ft || 'lowpass'; e.Q.value = o.q || 1; e.frequency.setValueAtTime(o.f, t); if (o.f2) e.frequency.exponentialRampToValueAtTime(o.f2, t + d); n.connect(e); } e.connect(g).connect(sfx); n.start(t); n.stop(t + d + .05); }
   function hiss(t, d, peak, f, ft, f2) { const n = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseB; n.loop = true; q.type = ft; q.frequency.setValueAtTime(f, t); if (f2) q.frequency.exponentialRampToValueAtTime(f2, t + d); q.Q.value = 1; g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); n.connect(q).connect(g).connect(sfx); n.start(t, Math.random() * .8); n.stop(t + d + .02); }
   return {
-    get BD() { return BD; }, S, init,
+    get BD() { return BD; }, get ctx() { return ctx; }, S, init,
     /* Cambia mondo: nuovo tempo, banco del mondo, e il brano riparte dalla prima battuta. Le note già in coda del brano vecchio si spengono. */
     tempo(id, bpm, form) {
       S.form = form;

@@ -54,7 +54,9 @@ function nextLine() {
 }
 let curTxt = '';
 $('dNext').onclick = nextLine;
-$('bPlay').onclick = () => LEVEL.n > 1 ? enter(ID, false, 1) : start(false);
+const film = cb => { Snd.init(); Snd.S.mode = 'none'; state = 'film'; show('film'); Film.play(cb, calm); };
+$('bPlay').onclick = () => LEVEL.n > 1 ? enter(ID, false, 1) : ID === 'funk' && !window.NOFILM ? film(() => start(false)) : start(false);
+$('bFilm').onclick = () => film(title);
 const ORDER = WORLDS.map(w => w[0]), INFO = id => WORLDS.find(w => w[0] === id);
 $('bCont').onclick = () => LEVEL.n && !(S.won && !S.end) ? enter(ID, true) : start(true);
 $('bRes').onclick = () => pause(false);
@@ -385,7 +387,7 @@ function mapDraw() {
 /* ---------- ciclo ---------- */
 let last = 0, accu = 0;
 function frame(now) {
-  if (!window.NOLOOP) requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (state === 'pause' && T > 0 || !ready) return;
+  if (!window.NOLOOP) requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (state === 'pause' && T > 0 || !ready || state === 'film') return;
   T += dt; Snd.adv(dt); shake *= Math.exp(-dt * 8); if (wipe && (wipe.t += dt) > (wipe.slow ? 2.1 : .55)) wipe = null;
   if (state === 'map') return mapDraw();
   if (!window.NOLOOP) Gfx.pace(dt); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ov.width, ov.height); g.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
@@ -402,7 +404,7 @@ window.ferry = { act, tick(ms) { frame(last + ms); }, p, key, press, release, ge
 g.canvas.style.pointerEvents = 'none';
 let ready = false, gfxOn = false, tuned = '';
 async function build() {
-  const bar = $('bar'), sayP = v => new Promise(r => { bar.style.width = v * 100 + '%'; setTimeout(r, 0); }), B = [$('bPlay'), $('bCont'), $('bMap')]; $('load').hidden = false; B.forEach(b => b.disabled = true); $('loadT').textContent = `Costruisco ${LEVEL.name || INFO(ID)[2]}`; ready = false;
+  const bar = $('bar'), sayP = v => new Promise(r => { bar.style.width = v * 100 + '%'; setTimeout(r, 0); }), B = [$('bPlay'), $('bCont'), $('bMap'), $('bFilm')]; $('load').hidden = false; B.forEach(b => b.disabled = true); $('loadT').textContent = `Costruisco ${LEVEL.name || INFO(ID)[2]}`; ready = false;
   try {
     if (window.NOGFX) Gfx.render = Gfx.pace = Gfx.portrait = () => { };
     else { if (!gfxOn) { await Gfx.init(cv, v => sayP(v * .2)); gfxOn = true; } await Gfx.load(ID, v => sayP(.2 + v * .5)); size(); }
