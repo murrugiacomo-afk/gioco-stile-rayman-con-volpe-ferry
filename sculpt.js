@@ -200,13 +200,20 @@ float h=smoothstep(.04,.14,o);if(h>0.){vec3 v=vSP;float xm=mix(16.,10.,o),t=(v.x
 float e=max(v.y-up,up-dp-v.y),f=smoothstep(py*.7,-py*.7,e)*step(0.,t);vec3 c=mix(vec3(.10,.008,.02),vec3(.03,.004,.012),smoothstep(up-dp,up,v.y));float s=(up-v.y)/max(dp,.1);c=mix(c,vec3(.60,.10,.15),smoothstep(.02,-.02,length(vec2((v.x-xm-7.)/9.,(s-1.03)/.46))-1.));
 float tz=1.7+.7*smoothstep(.3,.0,abs(fract(v.x*.28+.1)-.5))*1.;c=mix(c,vec3(.9,.86,.8),smoothstep(py*.7,-py*.7,up-v.y-tz)*smoothstep(xm+6.,xm+6.4,v.x)*smoothstep(.15,.4,o));
 float lw=max(.2,py*.9);c=mix(c,ink,smoothstep(-lw-py*.5,-lw+py*.5,e));float fr2=smoothstep(.0,.35,o);diffuseColor.rgb=mix(diffuseColor.rgb,c,f*h);diffuseColor.rgb=mix(diffuseColor.rgb,ink,smoothstep(lw+py*.6,lw-py*.6,abs(e))*step(0.,t)*h*.9);}}}`;
-  const TOON = `{vec3 A=diffuseColor.rgb,Ld=reflectedLight.directDiffuse/max(A,vec3(.004));float I=dot(Ld,vec3(.34,.42,.24)),nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);I+=(hv-.5)*.1;
+  const TOON = `{
+#define HR(v) (abs(vRM.x-v)<.006)
+#define LN(t,w,q) smoothstep(w+q,w-q,abs(fract(t)-.5))
+if(HR(.75)){float a=atan(vQ.z,vQ.x)*.6366,v=vQ.y/7.,qa=min(.2,fwidth(a)),qv=min(.2,fwidth(v));diffuseColor.rgb*=mix(1.,.2,LN(a,.2,qa)*.75)*mix(1.,.2,LN(v,.2,qv)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.72,.2),max(LN(a+.5,.035,qa),LN(v+.5,.035,qv))*.8);}
+if(HR(.77)){vec2 g=vQ.zy/7.4;g.x+=step(1.,mod(floor(g.y),2.))*.5;vec2 f=fract(g)-.5;float r=length(f),q=min(.3,fwidth(vQ.y)/7.4+.01),e=.33+.09*cos(atan(f.y,f.x)*5.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.035,.03),smoothstep(q,-q,r-e));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.62,.2),smoothstep(q,-q,r-.13));}
+if(HR(.79)){float a=atan(vQ.z,vQ.x)*3.2;diffuseColor.rgb*=mix(1.,.55,LN(a,.055,min(.12,fwidth(a))));}
+if(HR(.45)){float a=vQ.y*2.6+abs(fract(atan(vQ.z,vQ.x)*5.)-.5)*3.;diffuseColor.rgb*=1.-.2*smoothstep(.1,.9,sin(a))*smoothstep(1.4,.4,fwidth(vQ.y*2.6));}
+vec3 A=diffuseColor.rgb,Ld=reflectedLight.directDiffuse/max(A,vec3(.004));float I=dot(Ld,vec3(.34,.42,.24)),nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);I+=(hv-.5)*.1;
 float a=smoothstep(.14,.46,I),b=smoothstep(.85,1.2,I);vec3 amb=ambientLightColor/max(.05,dot(ambientLightColor,vec3(.33)));vec3 c=mix(A*vec3(.50,.36,.56)+vec3(.010,.006,.026),A*vec3(.93,.88,.90),a);c=mix(c,A*vec3(1.2,1.12,1.02)+vec3(.02,.014,.008),b);c*=mix(vec3(1.),amb,.14);
 c+=(A*.8+.06)*vec3(.36,.22,.62)*smoothstep(.1,-.9,normal.y)*.5;c+=(A+.12)*vec3(1.,.74,.56)*smoothstep(.62,.86,1.-nv)*smoothstep(.0,.6,normal.y*.8-normal.x*.55)*.55;
 #ifdef EYEK
 c=mix(c,A*mix(vec3(.88,.86,.96),vec3(1.05),a),eyeK);
 #endif
-if(vRM.y<-.01)c=mix(c,A,-vRM.y);if(vRM.x<.3)c+=vec3(1.,.95,.95)*smoothstep(.93,.965,dot(reflect(-normalize(vViewPosition),normal),normalize(vec3(-.25,.75,.6))))*.8;outgoingLight=c*uFil;}
+{float rf=dot(reflect(-normalize(vViewPosition),normal),normalize(vec3(-.25,.75,.6)));if(HR(.55)){c*=.86;c+=(A*1.5+.02)*vec3(1.,.8,.8)*pow(1.-nv,1.7);}if(HR(.35))c+=(A*.8+.05)*smoothstep(.45,.95,rf)*.75;if(HR(.22))c+=(A*.9+vec3(.05,.055,.09))*smoothstep(.35,.8,rf)*.9;}if(vRM.y<-.01)c=mix(c,A,-vRM.y);if(vRM.x<.3)c+=vec3(1.,.95,.95)*smoothstep(.93,.965,dot(reflect(-normalize(vViewPosition),normal),normalize(vec3(-.25,.75,.6))))*.8;outgoingLight=c*uFil;}
 #include <output_fragment>`;
   /* contorno: guscio rovesciato, spessore in unita' ma chiuso tra un minimo e un massimo di pixel */
   function ink(o = {}) { const u = { uW: { value: o.w || .34 }, uH: { value: 720 }, uInk: { value: new THREE.Vector3(...L('#1d0910')) } }; const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: Object.assign(u, o.bend || {}, o.spr || {}), vertexShader: `uniform float uW,uH;attribute vec4 aM;${o.bend ? BEZ : ''}${o.spr ? SPR : ''}void main(){vec3 P=position,N=normal;${o.bend ? 'bez(position,normal,P,N);' : ''}${o.spr ? 'P=sprP(position,uv,aW);N=sprN(normal,uv);' : ''}vec4 v=modelViewMatrix*vec4(P,1.);vec3 n=normalize(normalMatrix*N);float px=projectionMatrix[1][1]*uH*.5/max(1.,-v.z),t=clamp(uW*px,.85,3.2)/px*step(-.6,aM.w);v.xyz+=n*t;gl_Position=projectionMatrix*v;}`, fragmentShader: `uniform vec3 uInk;void main(){gl_FragColor=vec4(uInk,1.);
