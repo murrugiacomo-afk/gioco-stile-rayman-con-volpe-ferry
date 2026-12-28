@@ -53,7 +53,7 @@ const Snd = (() => {
     /* Cambia mondo: nuovo tempo, banco del mondo, e il brano riparte dalla prima battuta. Le note già in coda del brano vecchio si spengono. */
     tempo(id, bpm, form) {
       S.form = form;
-      const T = DSP.tunes && DSP.tunes[id], nuovo = id !== qui; qui = id; U = T ? T.mix : null; BD = 60 / (T ? T.bpm : bpm || DSP.BPM); SD = BD / 4; fake = 0; step = 0; base = 0; era = ''; if (nuovo) for (const k in bufs) delete bufs[k];
+      const T = DSP.tunes && DSP.tunes[id], nuovo = id !== qui; qui = id; U = T ? T.mix : null; BD = 60 / (T ? T.bpm * (bpm || 1) : bpm || DSP.BPM); SD = BD / 4; fake = 0; step = 0; base = 0; era = ''; if (nuovo) for (const k in bufs) delete bufs[k];
       if (!ctx) return; const c = ctx.currentTime, C = c + .06; t0 = c + .16;
       for (const z of live) { if (z.t < c + .01) { z.g.gain.cancelScheduledValues(c); z.g.gain.setValueAtTime(z.g.gain.value, c); z.g.gain.linearRampToValueAtTime(0, C); z.n.stop(C + .01); } else { z.g.gain.cancelScheduledValues(c); z.g.gain.value = 0; z.n.stop(z.t + .001); } }
       duck.gain.cancelScheduledValues(c); duck.gain.setValueAtTime(1, c); banco();
@@ -74,7 +74,10 @@ const Snd = (() => {
         jump() { osc('sine', 210, t, .17, .45, { to: 560 }); hiss(t, .09, .13, 1400, 'bandpass', 3000); },
         slap() { if (FX.slap) { const [L, B] = FX.slap; hit(L[Math.random() * L.length | 0], .85, sfx, t); hiss(t, .12, .24, 1000, 'bandpass', 3800); if (a) ar(B, .7, .03); return; } hit(a ? 'bp:40' : 'bt:40', 1, sfx, t); hiss(t, .16, .35, 900, 'bandpass', 3800); if (a) { hit('bp:52', .7, sfx, t); osc('sine', hz(76), t, .3, .16, { to: hz(88) }); } },
         // il boss nel silenzio: ogni attacco è un colpo di batteria, e il giro lo fa chi gioca
-        tamburo() { if (a >= 100) { hit('kick', 1, sfx, t); hit('crash', a >= 200 ? .9 : .3, sfx, t); return; } const [k, v] = [['hat:c', 1.5], ['hat:c', 1.3], ['snare', 1], ['hat:o', 1.2], ['kick', 1.1], ['hat:c', 1.4], ['snare', 1], ['conga:l', 1.1]][a % 8]; hit(k, v, sfx, t); },
+        tamburo() { if (a >= 100) { hit('kick', 1, sfx, t); hit('crash', a >= 200 ? .9 : .3, sfx, t); return; } const [k, v] = ({ // ogni mondo ha i suoi pezzi di batteria
+          dub: [['hat:c', 1.5], ['tb:h', 1], ['ghost', 1.4], ['tb:l', 1], ['kick', 1.1], ['hat:o', 1.2], ['tb:h', 1], ['snare', 1]], punk: [['kick', 1.1], ['snare', 1], ['kick', 1.1], ['kick', 1.1], ['snare', 1], ['hat:o', 1.3], ['snare', 1], ['crash', .7]],
+          jazz: [['hat:r', 1.4], ['br:s', 1.3], ['hat:r', 1.3], ['ghost', 1.4], ['hat:r', 1.4], ['br:s', 1.3], ['kick', 1], ['hat:o', 1.1]], techno: [['kick', 1.1], ['hat:o', 1.2], ['clap', 1], ['hat:c', 1.5], ['kick', 1.1], ['zap:0', .8], ['clap', 1], ['hat:o', 1.2]],
+          opera: [['tm:43', 1], ['snare', .9], ['tm:43', 1], ['ghost', 1.4], ['tm:43', 1], ['snare', .9], ['kick', 1.1], ['crash', .6]] }[qui] || [['hat:c', 1.5], ['hat:c', 1.3], ['snare', 1], ['hat:o', 1.2], ['kick', 1.1], ['hat:c', 1.4], ['snare', 1], ['conga:l', 1.1]])[a % 8]; hit(k, v, sfx, t); },
         note() { const m = P[a % P.length]; osc('sine', hz(m), t, .32, .26); osc('sine', hz(m) * 2.76, t, .13, .1); osc('sine', hz(m + 7), t + .05, .3, .12); },
         page() { if (FX.page) return ar(FX.page, .55, .07); [64, 67, 71, 74, 78, 83].forEach((m, i) => hit('ep:' + m, .5, sfx, t + i * .06)); },
         hurt() { osc('sawtooth', 300, t, .32, .4, { to: 60, f: 1500, f2: 200 }); hiss(t, .14, .5, 700, 'bandpass'); },

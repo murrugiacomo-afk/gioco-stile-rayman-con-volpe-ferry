@@ -7,135 +7,149 @@ const LEVELS = (() => {
       G: (x, y, w, h = 1500) => solid.push({ x, y, w, h }), P: (k, x, y, w, q = {}) => plat.push({ k, x, y, w, x0: x, y0: y, ...q }),
       N: (x, y, n = 1, dx = 46, arc = 0) => { for (let i = 0; i < n; i++) notes.push({ x: x + i * dx, y: y - sin(n > 1 ? i / (n - 1) * Math.PI : 0) * arc }); },
       T: (x, y, r) => foes.push({ k: 'tappo', x, y, x0: x, r }), L: (x, y, r) => foes.push({ k: 'labbra', x, y, x0: x, y0: y, r }),
-      V: (x, y) => pages.push({ x, y, v: pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), W: (x, y, w, h) => vents.push({ x, y, w, h }), B: (g, x1, y1, x2, y2, gx, gy, gh) => { bells.push({ x: x1, y: y1, g }, { x: x2, y: y2, g }); walls.push({ k: 'gate', x: gx, y: gy, w: 34, h: gh, br: 0, g }); }, Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }),
+      V: (x, y) => pages.push({ x, y, v: o.n ? o.n - 1 : pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), W: (x, y, w, h) => vents.push({ x, y, w, h }), B: (g, x1, y1, x2, y2, gx, gy, gh) => { bells.push({ x: x1, y: y1, g }, { x: x2, y: y2, g }); walls.push({ k: 'gate', x: gx, y: gy, w: 34, h: gh, br: 0, g }); }, Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }), noZ: () => { zia.length = 0; },
     });
     const used = [...cps, ...zia, ...pads, ...walls, ...spk, ...bells, ...vents]; let n = 0;
     for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90) && !(o.door && Math.abs(x - o.door.x) < 215) && !(o.exit && Math.abs(x - o.exit.x) < 170)) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % (o.dk || 6), i: n++ });
     const last = solid[solid.length - 1];
     return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, vents, bells, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
   }
+  /* Compositore: un livello è una fila di pezzi appoggiati uno dopo l'altro. c = bordo destro dell'ultimo appoggio.
+     g terreno, up cassa e gradone, gl planata, ch catena di piattaforme, mov piattaforma mobile, vent soffio, lift palchetto, gong coppia con cancello, fine uscita. */
+  function row(A, o, spec) {
+    const c = { x: o.w0 || 800, y: 600 }, D = o.g ? 200 : 125, H = o.hints; A.G(-900, 600, c.x + 900); A.C(60, 600); A.Z(300, 600);
+    const say = h => h && H.push([c.x - 330, c.x + 60, h, h.replace(/Spazio/g, 'Salta').replace(/\bX\b/g, 'Slap')]);
+    const q = {
+      g(w, y, f = {}) {
+        const x = c.x + (f.gap ?? D); say(f.h); A.G(x, y, w); if (f.c !== 0) A.C(x + 80, y); for (const t of f.t || []) A.T(x + t, y, Math.min(80, w - t - 40, t - 40)); for (const t of f.s || []) { const r = y - c.y > 60 ? Math.max(t, 330) : t; if (r < w - 110) A.S(x + r, y); } // mai spuntoni dove si atterra scendendo
+        for (const t of f.m || []) A.M(o.wall, x + t, y - (o.wall === 'glass' ? 250 : 230), o.wall === 'glass' ? 30 : 34, o.wall === 'glass' ? 250 : 230); for (const t of f.pad || []) A.R(x + t[0], y, t[1]);
+        if (f.n) A.N(x + (f.nx || 150), y - 60, f.n); if (f.hi) { A.P('speaker', x + f.hi, y - 60, 120); A.P('n', x + f.hi + 170, y - 300, 210); A.N(x + f.hi + 190, y - 350, 4, 50); if (f.v) A.V(x + f.hi + 300, y - 410); } else if (f.v) A.V(x + w - 100, y - 170);
+        if (f.l) A.L(x + w / 2, y - 210, 90); c.x = x + w; c.y = y; return q;
+      },
+      up(w, r = 265, f = {}) { say(f.h); A.P('speaker', c.x - 170, c.y - 60, 120); A.N(c.x - 110, c.y - 180); A.N(c.x - 110, c.y - 260); return q.g(w, c.y - r, { ...f, h: 0, gap: 60 }); },
+      gl(d, y, w, f = {}) { say(f.h); const n = Math.round((d - 80) / 55); A.N(c.x + 60, Math.min(c.y, y) - 60, n, (d - 120) / (n - 1), f.arc ?? 30); if (f.fly !== 0) A.L(c.x + d * .55, Math.min(c.y, y) - 200, 80); return q.g(w, y, { ...f, h: 0, gap: d }); },
+      ch(k, n, dy, f = {}) {
+        say(f.h); const sp = f.sp || (o.g ? 265 : 195), M = { beat: 2, var: 3, loop: 4 }[k]; let x = c.x + (f.gap ?? (o.g ? 130 : 85)), y = c.y + dy;
+        for (let i = 0; i < n; i++) { A.P(k, x, y, f.w || 135, M ? { i: ((f.i || 0) + i) % M } : {}); A.N(x + 45, y - 65, 2, 45); if (f.v === i) A.V(x + 67, y - 160); c.x = x + (f.w || 135); c.y = y; x += sp; y += dy; } return q;
+      },
+      mov(f = {}) { say(f.h); const x = c.x + 90 + (f.ax || 0); A.P('mov', x, c.y + (f.dy || 0), 140, { ax: f.ax || 0, ay: f.ay || 0 }); A.N(x + 25, c.y + (f.dy || 0) - 70 - (f.ay || 0), 3); c.x = x + 140 + (f.ax || 0); c.y += f.dy || 0; return q; },
+      vent(y, f = {}) { say(f.h); const x = c.x + 70, b = Math.min(690, c.y + 260); A.W(x, b, 175, b - y + 70); for (let k = y + 40; k < c.y - 30; k += 85) A.N(x + 87, k); if (f.v) A.V(x + 87, y - 90); c.x = x + 175; c.y = y; return q; },
+      lift(r, f = {}) { say(f.h); A.P('lift', c.x + 20, c.y, 160, { ay: r }); A.N(c.x + 100, c.y - r + 40); A.N(c.x + 100, c.y - r / 2); c.x += 180; c.y -= r; return q; },
+      gong(n, f = {}) { // due gong alla stessa altezza, poi il cancello
+        const x = c.x + (f.gap ?? D), y = f.y || 560; if (f.h) H.push([x + 150, x + 780, f.h, f.h, n]); A.G(x, y, 1060); A.C(x + 70, y); A.T(x + 190, y, 50); A.B(n, x + 330, y - 170, x + 620, y - 170, x + 810, y - 430, 430); A.N(x + 400, y - 60, 4, 50); c.x = x + 1060; c.y = y; return q; },
+      gong2(n, f = {}) { // il primo in alto, il secondo sotto
+        const x = c.x + (f.gap ?? D), y = f.y || 600; if (f.h) H.push([x + 60, x + 520, f.h, f.h, n]); A.G(x, y, 760); A.C(x + 70, y); A.P('n', x + 290, y - 160, 150); A.B(n, x + 365, y - 330, x + 190, y - 170, x + 490, y - 440, 440); c.x = x + 760; c.y = y; return q; },
+      fine(f = {}) { q.g(2300, 600, { t: [420, 560], n: 5, nx: 260, ...f }); A.E(c.x - 2300 + 860); },
+    };
+    spec(q);
+  }
+  /* Un mondo diviso: sei livelli e il boss, che si combatte nel silenzio. */
+  const set = (id, B, L, piazza, bossB) => [...L.map(([name, intro, spec, o = {}], i) => {
+    const q = { ...B, ...o, n: i + 1, name, zone: B.zone[i], arena: null, door: null, boss: null, titleX: 330, hints: [], bpm: [.95, .97, 1, 1.02, .98, 1.05][i], talk: { ...B.talk, ...(i ? { zia1: null } : {}), ...o.talk } };
+    if (intro) q.talk.intro = intro.map(t => ['Ferry', t]); const w = world(id, q, A => { row({ ...A, E: x => { q.exit = { x, y: 600 }; q.end = x + 150; } }, q, spec); if (!q.talk.zia1) A.noZ(); }); w.exit = q.exit; w.end = q.end; return w;
+  }), world(id, { ...B, ...arena(820), n: 7, quiet: 1, name: piazza[0], zone: 'silenzio', titleX: 330, hints: [[200, 800, 'Qui la musica non arriva. L\'unico suono sei tu: X', 'Qui la musica non arriva. L\'unico suono sei tu: Slap']], talk: { ...B.talk, intro: piazza[1].map(t => ['Ferry', t]) } }, A => { A.G(-900, 600, 4300); A.C(60, 600); bossB && bossB(A); })];
   const arena = x => ({ arena: { a: x, b: x + 980, y: 600 }, door: { x: x + 490, y: 600 } });
 
-  const dub = world('dub', { ...arena(9350), g: 1300, jump: 700, glide: 85, run: 350, hot: ['#ffd23c', '#22c46a', '#e2402c', '#fff1cf'],
+  const dub0 = { g: 1300, jump: 700, glide: 85, run: 350, hot: ['#ffd23c', '#22c46a', '#e2402c', '#fff1cf'],
     boss: { name: 'Re Rimbombo', hp: 26, v: 900, g: 1300, vx: 330, sv: 330, n: 3, idle: 1.5, echo: .8, seq: 'HTHS', shh: 'Bassi miei!' },
     verses: ['Qui la luna fa da cassa e il mare da rullante', 'ogni passo che facevo torna un po\' più distante', 'Ho chiamato mamma, ha risposto il mare', 'e papà dal fondo che provava a cantare', 'Piano piano, che la fretta affoga', 'chi galleggia arriva, anche con la voga'],
-    hints: [[3330, 3930, 'I due gong vanno suonati insieme: uno tu, l\'altro la tua eco', 'Due gong insieme: uno tu, l\'altro la tua eco', 1], [4380, 4640, 'Plana nelle correnti di basso: ti portano su', 'Plana nelle correnti: ti portano su'], [6900, 7260, 'Prima il gong in alto. Poi giù, sotto l\'altro, prima che risponda l\'eco', 'Prima il gong in alto, poi quello in basso', 2], [620, 800, 'Salta sul posto e aspetta: l\'eco ripete il salto e resta lì come un gradino', 'Salta e aspetta: l\'eco fa da gradino'], [1080, 1200, 'Le boe affondano piano: non dormirci sopra', 'Le boe affondano piano'], [2440, 2580, 'Tieni premuto Spazio: qui si plana lontanissimo', 'Tieni premuto Salta: qui si plana lontano']],
+    zone: ['spiaggia', 'boe', 'gong', 'correnti', 'mercato', 'mare'],
     talk: {
       intro: [['Ferry', 'Tutto rallenta... e perché i miei capelli pesano così tanto?'], ['Ferry', 'Baia Bassa. Il mare fa bum. Mamma, papà... papà, papà... chi è che mi rifà il verso?']],
       zia1: [['Zia Vinile', 'Sono arrivata prima io, il tempo qui è molle. Ascolta: ogni salto lascia un\'eco.'], ['Zia Vinile', 'Due battiti dopo, l\'eco salta dove hai saltato tu e resta sospesa. Salici sopra, e il muro diventa un gradino.']],
       zia2: [['Zia Vinile', 'Re Rimbombo si è tenuto tutti i bassi della baia. Per questo la gente cammina storta.'], ['Zia Vinile', 'Ogni colpo che dà a terra torna due volte. Salta la prima onda, e poi salta di nuovo.']],
       boss: [['Re Rimbombo', 'Chi cammina sul MIO rimbombo... bombo... bombo?'], ['Ferry', 'Una volpe... olpe... olpe. Ridai i bassi alla baia!']],
       won: [['Re Rimbombo', 'Mi sento... leggero... ero... ero...'], ['Ferry', 'Un\'altra pagina, un\'altra porta. Taccuino, piano piano: qui si canta seduti sul ritmo.']],
-      end: [['Una voce dal nastro', 'Ferry, siamo passati di qui. Papà ha provato a tuffarsi nel basso. Non chiedere.'], ['Ferry', 'State bene?'], ['Una voce dal nastro', 'Ene... ene... Bene! Il nastro corre, volpino. Seguilo.']] } },
-    ({ G, P, N, T, L, V, C, S, Z, W, B }) => {
-      // 1. La spiaggia: l'eco come gradino
-      G(-900, 600, 1700); C(60, 600); Z(400, 600); N(560, 540, 3); G(800, 310, 360); N(880, 260, 4); C(1060, 310);
-      // 2. Le boe
-      P('boa', 1290, 400, 140); P('boa', 1560, 430, 140); P('boa', 1830, 420, 140); N(1330, 330, 2); N(1600, 350, 2); N(1870, 340, 2);
-      G(2080, 440, 500); T(2380, 440, 90); V(2240, 130); C(2160, 440); L(2870, 330, 90); N(2660, 330, 9, 50, 60);
-      // 3. I due gong: uno lo suona Ferry, l'altro la sua eco
-      G(3150, 560, 1100); T(3330, 560, 50); C(3220, 560); B(1, 3480, 390, 3770, 390, 3960, 130, 430); N(3550, 500, 4, 50); G(4250, 270, 260); N(4300, 215, 4); C(4310, 270);
-      // 4. Le correnti di basso
-      W(4660, 680, 160, 600); N(4740, 420, 1); N(4740, 340, 1); N(4740, 260, 1); N(4740, 180, 1); L(4920, 190, 60); W(5060, 680, 160, 660); N(5140, 300, 1); N(5140, 220, 1); N(5140, 140, 1); V(5140, 20); N(5290, 130, 5, 58, -60);
-      G(5640, 380, 380); T(5860, 380, 80); C(5720, 380);
-      // 5. Il mercato delle casse
-      G(6020, 600, 1500); P('speaker', 6180, 540, 120); P('n', 6360, 240, 230); V(6475, 185); N(6380, 190, 2); S(6640, 600); T(6500, 600, 80); C(6780, 600);
-      P('n', 7090, 440, 150); B(2, 7165, 270, 6990, 430, 7290, 160, 440); G(7520, 300, 200); N(7570, 250, 3); C(7580, 300);
-      // 6. Mare aperto
-      P('boa', 7850, 330, 140); W(8080, 680, 150, 600); N(8155, 330, 1); N(8155, 250, 1); V(8155, 95); L(8320, 210, 70); P('boa', 8420, 360, 140); P('boa', 8680, 400, 140); N(8450, 290, 2); N(8710, 330, 2);
-      G(8950, 600, 2100); C(9030, 600); Z(9130, 600); C(9250, 600); P('boa', 9470, 460, 130); P('boa', 10080, 460, 130);
-    });
+      end: [['Una voce dal nastro', 'Ferry, siamo passati di qui. Papà ha provato a tuffarsi nel basso. Non chiedere.'], ['Ferry', 'State bene?'], ['Una voce dal nastro', 'Ene... ene... Bene! Il nastro corre, volpino. Seguilo.']] } };
+  const dub = set('dub', dub0, [
+    ['La spiaggia', 0, q => q.g(460, 310, { gap: 0, h: 'Salta sul posto e aspetta: l\'eco ripete il salto e resta lì come un gradino', n: 4, t: [300] }).g(520, 560, { t: [330], n: 4 }).g(420, 270, { gap: 0, n: 3 }).gl(520, 440, 480, { h: 'Tieni premuto Spazio: qui si plana lontanissimo', t: [300] }).g(560, 600, { hi: 180, s: [450] }).g(400, 310, { gap: 0, t: [260] }).gl(560, 480, 420).fine()],
+    ['Le boe', ['L\'acqua fa bum anche da sotto. E il pontile è finito.'], q => q.ch('boa', 3, -45, { h: 'Le boe affondano piano: non dormirci sopra' }).g(420, 440, { t: [280] }).gl(560, 400, 380).ch('boa', 4, 15, { v: 2 }).g(420, 440, { t: [260], l: 1 }).g(400, 150, { gap: 0, n: 4 }).gl(640, 420, 360).ch('boa', 2, -40).mov({ ax: 80, dy: 10 }).ch('boa', 2, 10).fine()],
+    ['I gong', ['Due gong. Uno per me e uno... per me?'], q => q.g(380, 560, { n: 3 }).gong(1, { gap: 0, h: 'I due gong vanno suonati insieme: uno tu, l\'altro la tua eco' }).g(360, 270, { gap: 0, n: 3 }).gl(540, 440, 400, { t: [260] }).ch('boa', 2, -20, { v: 1 }).gong(2, { y: 580 }).g(420, 290, { gap: 0, t: [270] }).gl(560, 480, 380).fine()],
+    ['Le correnti', ['Le casse sono finite sott\'acqua. E suonano lo stesso.'], q => q.vent(300, { h: 'Plana nelle correnti di basso: ti portano su' }).g(420, 320, { gap: 90, t: [280] }).vent(120).g(360, 160, { gap: 90, n: 3 }).gl(620, 460, 420, { s: [250] }).vent(280, { v: 1 }).vent(150).g(380, 190, { gap: 90, t: [250] }).gl(600, 500, 380).ch('boa', 2, -20).vent(260).g(360, 290, { gap: 90 }).fine()],
+    ['Il mercato delle casse', ['Bancarelle! Vendono solo bassi. A chili.'], q => q.g(560, 600, { hi: 200, t: [470] }).gong2(1, { gap: 0, h: 'Prima il gong in alto. Poi giù, sotto l\'altro, prima che risponda l\'eco' }).g(360, 310, { gap: 0, n: 3 }).gl(520, 520, 460, { t: [300] }).up(420, 260, { t: [280] }).ch('boa', 2, 30, { v: 1 }).g(560, 600, { s: [420], hi: 140 }).gong2(2, { gap: 0 }).g(400, 310, { gap: 0, t: [260] }).fine()],
+    ['Mare aperto', ['Niente più riva. Solo il basso e le stelle.'], q => q.ch('boa', 3, -40).vent(220).g(380, 260, { gap: 90, t: [260] }).gl(640, 480, 420).gong(1, { gap: 0, y: 480 }).g(340, 190, { gap: 0 }).gl(600, 440, 360, { v: 0 }).ch('boa', 2, 0).vent(200, { v: 1 }).vent(90).g(360, 140, { gap: 90, t: [250] }).gl(660, 420, 380).ch('boa', 3, 20).fine()],
+  ], ['Il fondo muto', ['...', 'Neanche la mia eco risponde.', 'Allora la faccio io, la prima nota.']], A => { A.P('boa', 940, 460, 130); A.P('boa', 1550, 460, 130); });
 
-  const punk = world('punk', { ...arena(7050), run: 430, pb: 2, hot: ['#f7ef3a', '#ff2f7a', '#fff6e0', '#22d8c8'],
+  const punk0 = { run: 430, pb: 2, hot: ['#f7ef3a', '#ff2f7a', '#fff6e0', '#22d8c8'],
     boss: { name: 'Il Censore', hp: 28, v: 1000, g: 2700, vx: 560, sv: 540, n: 4, idle: 1.05, seq: 'HhThhHS', shh: 'CENSURATO' },
     verses: ['Ho strappato il cielo e dietro c\'era un muro', 'gli ho dato una spallata, adesso è meno duro', 'Tre accordi, due toppe e una spilla nel naso', 'non so dove vado ma non ci vado a caso', 'Mamma, papà, vi cerco e faccio casino', 'chi mi vuole zitto si compri un cuscino'],
-    hints: [[380, 560, 'X: strappa il muro', 'Slap: strappa il muro'], [740, 860, 'La carta regge un attimo solo: corri!', 'La carta regge un attimo: corri!']],
+    zone: ['vicoli', 'cartiera', 'concerto', 'cantiere', 'metro', 'corteo'], wall: 'paper',
     talk: {
       intro: [['Ferry', 'AHIA! Ho una spilla nell\'orecchio! Ho una CRESTA!'], ['Ferry', 'E perché è tutto di carta? E perché vanno tutti COSÌ VELOCE?']],
       zia1: [['Zia Vinile', 'OH! TI SENTO MALE! QUI SI PARLA COSÌ!'], ['Zia Vinile', 'A STRAPPO CITY È TUTTO CARTA! I MURI SI STRAPPANO CON LO SLAP! I PAVIMENTI SI STRAPPANO DA SOLI! NON FERMARTI MAI!']],
       zia2: [['Zia Vinile', 'Shh. Quello è il Censore. Cancella con il pennarello tutto quello che fa rumore.'], ['Zia Vinile', 'È VELOCE! SALTELLA DUE VOLTE, POI TI CASCA ADDOSSO! VAI!']],
       boss: [['Il Censore', 'Questa volpe è troppo ████. E la sua cresta è decisamente ████.'], ['Ferry', 'E tu sei un gran ████! ...Ehi, funziona anche con me!']],
       won: [['Il Censore', 'Nooo! Sono... senza... inchiostro!'], ['Ferry', 'La porta ha un adesivo: "Vietato cantare piano". Taccuino, URLIAMO.']],
-      end: [['Una voce dal nastro', 'FERRY! PAPÀ HA FATTO IL POGO DA SOLO E SI È SPETTINATO!'], ['Ferry', 'MAMMA, PERCHÉ URLI?'], ['Una voce dal nastro', 'NON LO SO! È BELLISSIMO! CONTINUA A CERCARCI!']] } },
-    ({ G, P, N, T, L, V, C, M, S, Z }) => {
-      G(-900, 600, 1750); C(60, 600); Z(300, 600); M('paper', 560, 370, 34, 230); N(620, 540, 3); M('paper', 760, 370, 34, 230);
-      P('rip', 900, 560, 130); P('rip', 1090, 520, 130); P('rip', 1280, 480, 130); P('rip', 1470, 450, 130); for (let i = 0; i < 4; i++) N(965 + i * 190, 490 - i * 40);
-      G(1660, 440, 420); T(1790, 440, 70); M('paper', 1900, 210, 34, 230); C(2010, 440);
-      G(2080, 600, 700); P('speaker', 2150, 545, 110); P('n', 2320, 260, 240); V(2440, 205); N(2340, 210, 2); M('paper', 2420, 370, 34, 230); T(2540, 600, 60); M('paper', 2640, 370, 34, 230);
-      N(2830, 480, 9, 58, 80); L(3090, 330, 90); G(3320, 600, 380); C(3420, 600);
-      P('rip', 3740, 465, 130); P('rip', 3910, 345, 130); P('rip', 4080, 225, 120); N(3805, 405); N(3975, 285); V(4120, 90);
-      G(4230, 330, 500); S(4460, 330); T(4620, 330, 50); C(4320, 330);
-      P('beat', 4790, 330, 130, { i: 0 }); P('beat', 4980, 320, 130, { i: 1 }); P('beat', 5170, 300, 130, { i: 0 }); P('mov', 5380, 340, 130, { ax: 60 }); N(4855, 270); N(5045, 260); N(5235, 240);
-      G(5600, 420, 360); M('paper', 5760, 190, 34, 230); C(5870, 420); P('n', 6060, 300, 160); V(6140, 230);
-      G(5960, 600, 2500); S(6330, 600); T(6230, 600, 60); T(6500, 600, 60); M('paper', 6620, 370, 34, 230); C(6720, 600); Z(6810, 600); C(6930, 600); N(6440, 520, 3);
-    });
+      end: [['Una voce dal nastro', 'FERRY! PAPÀ HA FATTO IL POGO DA SOLO E SI È SPETTINATO!'], ['Ferry', 'MAMMA, PERCHÉ URLI?'], ['Una voce dal nastro', 'NON LO SO! È BELLISSIMO! CONTINUA A CERCARCI!']] } };
+  const punk = set('punk', punk0, [
+    ['Vicoli di carta', 0, q => q.g(700, 600, { gap: 0, m: [60, 420], h: 'X: strappa il muro', t: [280], c: 0, n: 3 }).g(520, 500, { t: [330], n: 4 }).g(600, 600, { m: [380], hi: 90 }).gl(480, 560, 420, { t: [280] }).g(460, 460, { m: [250] }).g(620, 600, { s: [260], t: [480] }).g(420, 480, { m: [200] }).gl(500, 560, 460).fine({ m: [240] })],
+    ['Il pavimento scappa', ['Perché il pavimento fa CRRR?'], q => q.ch('rip', 4, -30, { h: 'La carta regge un attimo solo: corri!' }).g(420, 460, { t: [280] }).ch('rip', 3, 10, { v: 1 }).g(460, 520, { m: [260] }).ch('rip', 5, -20).g(420, 400, { s: [230] }).gl(500, 520, 400).ch('rip', 4, -35).g(380, 360, { t: [250] }).fine()],
+    ['Il concerto', ['Un palco! E nessuno che suona. Che SPRECO!'], q => q.g(560, 600, { hi: 200, t: [470], h: 'Rimbalza sulla cassa a tempo per salire di più' }).up(420, 250, { t: [270] }).gl(500, 540, 460, { m: [260] }).up(420, 260, { m: [220] }).ch('rip', 3, 20, { v: 1 }).g(560, 600, { hi: 140, s: [430] }).up(420, 260, { t: [270] }).gl(520, 560, 420).fine()],
+    ['Il cantiere', ['Hanno costruito un muro. Di giornale. BRAVI.'], q => q.ch('rip', 3, -115, { sp: 170, h: 'Sali, sali, SALI!' }).g(460, 250, { m: [240] }).gl(520, 560, 420, { t: [280] }).ch('rip', 3, -110, { sp: 170, v: 2 }).g(420, 230, { t: [270] }).gl(560, 600, 620, { m: [230, 430] }).ch('rip', 2, -110, { sp: 170 }).g(420, 380, { s: [230] }).ch('rip', 3, -20).g(400, 380, { m: [200] }).fine()],
+    ['La metro storta', ['Il treno passa a tempo. Io passo quando capita.'], q => q.ch('beat', 3, -25, { h: 'Le piattaforme cambiano ogni due battiti' }).g(420, 500, { t: [280] }).ch('beat', 2, -30).ch('rip', 2, -20, { v: 1 }).g(460, 420, { m: [250] }).mov({ ax: 70 }).ch('beat', 2, 10).g(520, 600, { s: [240], t: [420] }).ch('beat', 4, -25).g(400, 480, { m: [210] }).gl(480, 560, 380).fine()],
+    ['Strappo totale', ['TUTTO INSIEME! TUTTO FORTE! ...un attimo, la scarpa.'], q => q.g(480, 560, { m: [140, 330] }).ch('rip', 3, -110, { sp: 170 }).g(400, 230, { t: [260] }).gl(520, 520, 420, { m: [240] }).up(400, 260).ch('beat', 3, 10).ch('rip', 3, 10, { v: 1 }).g(560, 600, { s: [240], m: [430] }).up(420, 260, { t: [270] }).mov({ ax: 80 }).ch('rip', 4, 15).fine({ m: [240] })],
+  ], ['L\'ufficio del Censore', ['...', 'EHI! ...ehi. Non mi sento nemmeno urlare.', 'Va bene. Allora PICCHIO.']]);
 
-  const jazz = world('jazz', { ...arena(7100), hot: ['#ffb84a', '#4a7cff', '#e8487a', '#fff1cf'],
+  const jazz0 = { hot: ['#ffb84a', '#4a7cff', '#e8487a', '#fff1cf'],
     boss: { name: 'Il Metronomo', hp: 26, v: 980, vx: 400, sv: 400, n: 3, idle: 1.2, seq: 'HTHhTS', shh: 'Silenzio in sala' },
     verses: ['La notte ha messo il cappello di traverso', 'e io ci cammino sopra, mezzo perso', 'Ho sbagliato una nota, l\'ho sbagliata due volte', 'adesso è uno stile, a mani disinvolte', 'Mamma fischiava così, un po\' in ritardo', 'papà la seguiva con un solo sguardo'],
-    hints: [[470, 700, 'Ogni slap cambia accordo, e la strada cambia forma. Anche a mezz\'aria!', 'Ogni slap cambia la strada, anche a mezz\'aria!'], [3600, 3780, 'Salta, suona, atterra. Salta, suona, atterra', 'Salta, suona, atterra']],
+    zone: ['viale', 'club', 'tetti', 'scale', 'stazione', 'jam'],
     talk: {
       intro: [['Ferry', 'Un cappello. Una giacca seria. Oddio, sembro uno zio.'], ['Ferry', 'La strada va dove vuole. Beh, anch\'io.']],
       zia1: [['Zia Vinile', 'Buonasera, tesoro. A Notte Storta non si sbaglia mai: si improvvisa.'], ['Zia Vinile', 'Ogni volta che suoni, l\'accordo cambia e le strade si spostano. Ce ne sono tre: le tratteggiate aspettano il loro turno.'], ['Zia Vinile', 'Il trucco è suonare mentre sei in aria. Se cadi, di\' che era voluto.']],
       zia2: [['Zia Vinile', 'Il Metronomo. Uno preciso. Una volta ha arrestato un assolo.'], ['Zia Vinile', 'Va sempre a tempo, quindi sai sempre dove sarà. Tu, invece, no.']],
       boss: [['Il Metronomo', 'Tac. Tac. Sei in ritardo di un sedicesimo. Tac.'], ['Ferry', 'Si chiama swing. E tu non ce l\'hai.']],
       won: [['Il Metronomo', 'Tac... ta-tac... oh. Oh! Che cos\'è questa cosa?'], ['Ferry', 'Quella è un\'anticipazione. Prego. Ora scusami, ho una porta e un club intero che aspetta.']],
-      end: [['Una voce dal nastro', 'Ferry, tesoro, hai preso la quinta diminuita di tuo nonno.'], ['Ferry', 'È una cosa bella?'], ['Una voce dal nastro', 'È una cosa di famiglia. Siamo più vicini di quanto pensi.']] } },
-    ({ G, P, N, T, L, V, C, S, Z }) => {
-      G(-900, 600, 1600); C(60, 600); Z(250, 600); P('var', 760, 520, 140, { i: 0 }); P('var', 970, 470, 140, { i: 1 }); P('var', 1180, 430, 140, { i: 2 }); P('var', 1370, 410, 130, { i: 0 }); N(830, 460); N(1040, 410); N(1250, 370); N(1435, 350);
-      G(1560, 400, 400); T(1780, 400, 70); C(1640, 400); P('var', 1660, 260, 120, { i: 1 }); P('var', 1820, 130, 130, { i: 2 }); V(1885, 65);
-      P('mov', 2080, 400, 130, { ay: 80 }); P('var', 2290, 370, 130, { i: 0 }); N(2130, 290, 2); G(2500, 310, 380); T(2720, 310, 70); C(2590, 310);
-      G(2880, 600, 900); P('speaker', 3000, 540, 120); P('n', 3170, 290, 230); V(3290, 235); N(3190, 240, 2); T(3300, 600, 100); S(3480, 600); L(3640, 400, 60); C(3660, 600);
-      P('var', 3840, 480, 130, { i: 0 }); P('var', 4000, 350, 130, { i: 1 }); P('var', 4160, 230, 130, { i: 2 }); N(3905, 420); N(4065, 290); N(4225, 170);
-      G(4320, 220, 300); V(4470, 80); C(4560, 220); L(4760, 170, 60); P('var', 4860, 330, 130, { i: 1 }); N(4700, 220, 8, 60, 40); G(5200, 420, 420); T(5420, 420, 100); C(5280, 420);
-      P('beat', 5680, 400, 130, { i: 0 }); P('beat', 5870, 370, 130, { i: 1 }); P('var', 6050, 340, 130, { i: 2 }); P('var', 6230, 330, 130, { i: 0 }); V(6295, 190); N(5745, 340); N(5935, 310); N(6115, 280);
-      G(6420, 600, 2400); C(6500, 600); T(6640, 600, 60); Z(6830, 600); C(6970, 600); P('var', 7240, 450, 130, { i: 0 }); P('var', 7540, 440, 130, { i: 1 }); P('var', 7840, 450, 130, { i: 2 });
-    });
+      end: [['Una voce dal nastro', 'Ferry, tesoro, hai preso la quinta diminuita di tuo nonno.'], ['Ferry', 'È una cosa bella?'], ['Una voce dal nastro', 'È una cosa di famiglia. Siamo più vicini di quanto pensi.']] } };
+  const jazz = set('jazz', jazz0, [
+    ['Il viale storto', 0, q => q.ch('var', 3, -40, { h: 'Ogni slap cambia accordo, e la strada cambia forma. Anche a mezz\'aria: X' }).g(440, 440, { t: [290] }).ch('var', 3, -25).g(460, 400, { n: 4 }).gl(500, 540, 460, { t: [300] }).ch('var', 4, -30).g(440, 420, { s: [250] }).ch('var', 3, 10).fine()],
+    ['Il club', ['Fumo, velluto, tavolini. E una cassa che mi guarda.'], q => q.g(560, 600, { hi: 200, t: [470] }).up(420, 260, { t: [270] }).ch('var', 4, 10, { v: 2 }).g(460, 420, { s: [260] }).gl(520, 580, 460).up(400, 260).ch('var', 3, 20, { i: 1 }).g(420, 420, { t: [270] }).fine()],
+    ['L\'assolo sui tetti', ['Da quassù le strade sembrano uno spartito. Scritto male.'], q => q.up(420, 260).gl(540, 460, 400, { t: [260], h: 'Salta, plana, e prima di atterrare suona: X' }).ch('var', 3, -45, { i: 2 }).gl(520, 440, 420).ch('var', 2, -40, { v: 1 }).gl(500, 480, 420, { s: [240] }).ch('var', 4, -40).g(420, 300, { t: [270] }).gl(580, 540, 400).fine()],
+    ['Le scale', ['Do, re, mi... no, le scale VERE. Uffa.'], q => q.ch('var', 3, -125, { sp: 165, h: 'Salta, suona, atterra. Salta, suona, atterra' }).g(420, 200, { t: [270] }).gl(560, 560, 440).ch('var', 3, -120, { sp: 165, i: 1, v: 2 }).g(400, 180, { n: 3 }).gl(560, 600, 460, { t: [300] }).ch('var', 4, -110, { sp: 170, i: 2 }).g(420, 140, { t: [270] }).gl(600, 520, 400).fine()],
+    ['Controtempo', ['Il treno delle undici arriva sempre alle undici e un ottavo.'], q => q.ch('beat', 2, -30, { h: 'Queste vanno a tempo da sole. Le altre le cambi tu' }).ch('var', 2, -20).g(440, 460, { t: [280] }).mov({ ay: 70 }).ch('var', 3, -20, { v: 1 }).g(420, 380, { s: [240] }).ch('beat', 3, 10).g(460, 460, { t: [300] }).ch('var', 2, -40, { i: 1 }).ch('beat', 2, 10).g(400, 440).gl(500, 560, 380).fine()],
+    ['Jam session', ['Suonano tutti insieme e nessuno guarda gli altri. Magnifico.'], q => q.ch('var', 3, -115, { sp: 165 }).g(400, 230, { t: [260] }).ch('beat', 2, 0).ch('var', 3, 15, { i: 2 }).g(420, 340, { s: [240] }).gl(540, 560, 460).up(400, 260, { t: [260] }).ch('var', 2, 0, { v: 1 }).mov({ ax: 70 }).ch('var', 3, 10, { i: 1 }).g(400, 420, { t: [260] }).ch('beat', 3, -20).fine()],
+  ], ['Il conservatorio muto', ['...', 'Nemmeno un colpo di tosse in platea.', 'Va bene. Attacco io: un, due...']], A => { A.P('var', 890, 450, 130, { i: 0 }); A.P('var', 1245, 440, 130, { i: 1 }); A.P('var', 1600, 450, 130, { i: 2 }); });
 
-  const techno = world('techno', { ...arena(7270), hot: ['#c8ff2e', '#19e0ff', '#ff3fd0', '#e9f6f6'],
+  const techno0 = { hot: ['#c8ff2e', '#19e0ff', '#ff3fd0', '#e9f6f6'],
     boss: { name: 'Signor Quantize', hp: 28, v: 1060, vx: 450, sv: 450, n: 4, idle: 1.1, seq: 'HHTHTS', shh: 'MUTE' },
     verses: ['Uno due tre quattro, la fabbrica respira', 'uno due tre quattro, la testa mi gira', 'Ho un circuito nel petto che fa bum sul cemento', 'registro il mio passo e lo lascio nel vento', 'Se il mondo è un giro, prima o poi vi raggiungo', 'spengo la luce e il loop si fa lungo'],
-    hints: [[300, 480, 'Sali sul pulsante: registra una traccia nel loop', 'Sali sul pulsante: registra una traccia'], [560, 760, 'Ogni traccia accende le sue piattaforme per due battute su quattro', 'Le piattaforme si accendono due battute su quattro']],
+    zone: ['ingresso', 'nastri', 'forno', 'torri', 'server', 'rave'],
     talk: {
       intro: [['Ferry', 'Bip. Perché ho detto bip? Ho una visiera. Ho una visiera BELLISSIMA.'], ['Ferry', 'Qui dentro si ripete tutto. Si ripete tutto. Ecco.']],
       zia1: [['Zia Vinile', 'Bip. Fabbrica 4/4. Il mondo è un loop di quattro battute, e ha quattro tracce vuote.'], ['Zia Vinile', 'Ogni pulsante ne registra una. Da quel momento la traccia suona a ogni giro, e le sue piattaforme si accendono con lei. Guarda, conta, salta.']],
       zia2: [['Zia Vinile', 'Signor Quantize raddrizza tutto quello che trova. Anche le code.'], ['Zia Vinile', 'Quando dice "mute" ti spegne. Tu riaccenditi. Sempre.']],
       boss: [['Signor Quantize', 'ERRORE. CODA NON ALLINEATA ALLA GRIGLIA.'], ['Ferry', 'La mia coda va in sette ottavi, bello.']],
       won: [['Signor Quantize', 'ERR... ORE... MI... PIACE...'], ['Ferry', 'Sta ballando! Storto! Va bene, porta: quattro versi, quattro battute, si va.']],
-      end: [['Una voce dal nastro', 'Ferry, siamo in loop da un po\'. Ferry, siamo in loop da un po\'.'], ['Ferry', 'Vi tiro fuori io. Vi tiro fuori io.'], ['Una voce dal nastro', 'Bravo volpino. Papà ha imparato a fare il robot. Purtroppo.']] } },
-    ({ G, P, N, T, L, V, C, R, S, Z }) => {
-      G(-900, 600, 1650); C(60, 600); Z(210, 600); R(430, 600, 0); R(620, 600, 1); P('loop', 820, 510, 150, { i: 0 }); P('loop', 1020, 430, 150, { i: 1 }); N(870, 450, 2); N(1070, 370, 2);
-      G(1220, 390, 420); R(1330, 390, 2); T(1450, 390, 50); R(1570, 390, 3); C(1610, 390);
-      P('loop', 1700, 380, 150, { i: 2 }); P('loop', 1900, 340, 150, { i: 3 }); P('loop', 2100, 300, 150, { i: 0 }); P('loop', 2300, 290, 150, { i: 1 }); N(1775, 320); N(1975, 280); N(2175, 240); V(2375, 150);
-      G(2500, 300, 360); T(2740, 300, 70); C(2590, 300); P('mov', 2990, 380, 140, { ax: 80 }); N(3000, 310, 3);
-      G(3240, 600, 800); P('speaker', 3370, 540, 120); P('n', 3550, 285, 220); V(3660, 230); N(3570, 235, 2); T(3640, 600, 80); S(3800, 600); C(3950, 600);
-      P('loop', 4100, 480, 140, { i: 0 }); P('loop', 4280, 350, 140, { i: 1 }); P('loop', 4460, 230, 140, { i: 2 }); P('loop', 4650, 230, 140, { i: 3 }); N(4170, 420); N(4350, 290); N(4530, 170); V(4720, 90);
-      G(4840, 270, 400); T(5080, 270, 80); C(4920, 270); L(5520, 260, 100); N(5300, 260, 9, 58, 40); G(5850, 500, 350); C(5930, 500);
-      P('beat', 6250, 430, 130, { i: 0 }); P('n', 6440, 385, 140); P('loop', 6630, 350, 140, { i: 0 }); V(6700, 210); N(6315, 370); N(6505, 320);
-      G(6830, 600, 2150); C(6920, 600); Z(7010, 600); C(7140, 600); P('loop', 7420, 450, 140, { i: 0 }); P('loop', 7980, 450, 140, { i: 2 });
-    });
+      end: [['Una voce dal nastro', 'Ferry, siamo in loop da un po\'. Ferry, siamo in loop da un po\'.'], ['Ferry', 'Vi tiro fuori io. Vi tiro fuori io.'], ['Una voce dal nastro', 'Bravo volpino. Papà ha imparato a fare il robot. Purtroppo.']] } };
+  const techno = set('techno', techno0, [
+    ['L\'ingresso', 0, q => q.g(420, 600, { gap: 0, pad: [[90, 0], [290, 1]], c: 0, h: 'Sali sul pulsante: registra una traccia nel loop' }).ch('loop', 2, -70, { w: 150, sp: 200, h: 'Ogni traccia accende le sue piattaforme per due battute su quattro' }).g(440, 450, { t: [290] }).ch('loop', 2, -40, { w: 150, sp: 200 }).g(420, 400, { n: 4 }).gl(500, 540, 460, { t: [300] }).ch('loop', 2, -60, { w: 150, sp: 200 }).g(420, 420, { s: [240] }).fine()],
+    ['I nastri', ['Un nastro trasportatore. Finalmente qualcuno cammina per me.'], q => q.g(400, 540, { pad: [[260, 0]] }).mov({ ax: 90 }).g(420, 520, { pad: [[260, 1]], t: [150] }).ch('loop', 2, -50, { w: 150, sp: 200, v: 1 }).mov({ ay: 70 }).g(460, 420, { t: [300], pad: [[180, 2]] }).ch('loop', 3, -20, { w: 150, sp: 200 }).g(420, 380, { s: [240] }).mov({ ax: 80 }).mov({ ay: 60 }).fine()],
+    ['Il forno', ['Fa caldo. La mia visiera si appanna. Bip.'], q => q.g(560, 600, { hi: 200, pad: [[90, 0]], t: [480] }).up(420, 260, { pad: [[270, 1]] }).ch('loop', 2, 0, { w: 150, sp: 200, v: 1 }).g(620, 520, { s: [230, 440] }).up(420, 260, { t: [270], pad: [[140, 2]] }).gl(520, 540, 440).ch('loop', 3, -60, { w: 150, sp: 200 }).g(420, 380, { s: [230] }).fine()],
+    ['Le torri', ['Quattro tracce, quattro piani. Senza ascensore, ovviamente.'], q => q.g(620, 600, { gap: 0, c: 0, pad: [[80, 0], [220, 1], [360, 2], [500, 3]] }).ch('loop', 3, -115, { w: 150, sp: 180, h: 'Sali insieme al loop' }).g(420, 220, { t: [270] }).gl(560, 580, 440).ch('loop', 4, -100, { w: 150, sp: 180, v: 3 }).g(420, 180, { t: [270] }).gl(600, 560, 420).ch('loop', 2, -110, { w: 150, sp: 180, i: 1 }).g(400, 360).fine()],
+    ['La sala macchine', ['Tutte queste lucine. E nessuna che vada fuori tempo. Che ansia.'], q => q.g(420, 560, { pad: [[270, 0]] }).ch('beat', 3, -20, { h: 'Queste cambiano ogni due battiti' }).g(440, 480, { t: [300], pad: [[180, 1]] }).ch('loop', 2, -30, { w: 150, sp: 200 }).ch('beat', 2, 0, { v: 1 }).g(420, 400, { s: [240] }).mov({ ax: 70 }).ch('beat', 2, 10).g(440, 440, { t: [290], pad: [[160, 2]] }).ch('loop', 3, -20, { w: 150, sp: 200 }).fine()],
+    ['Il rave', ['Quattro del mattino in un posto dove è sempre quattro quarti.'], q => q.g(560, 600, { gap: 0, c: 0, pad: [[90, 0], [250, 1]] }).ch('loop', 2, -110, { w: 150, sp: 180 }).g(460, 340, { t: [310], pad: [[170, 2]] }).ch('beat', 3, 0).g(460, 420, { s: [230], pad: [[380, 3]] }).gl(520, 580, 460, { t: [300] }).up(400, 260).ch('loop', 4, 15, { w: 150, sp: 200, v: 2 }).g(420, 400, { t: [270] }).mov({ ax: 80 }).ch('beat', 2, -10).fine()],
+  ], ['La stanza anecoica', ['...', 'Bip? ...Niente. Nemmeno bip.', 'Quattro quarti a mano, allora.']]);
 
-  const opera = world('opera', { ...arena(7030), hot: ['#ffd27a', '#e0344e', '#fff1cf', '#bfe8ff'],
+  const opera0 = { hot: ['#ffd27a', '#e0344e', '#fff1cf', '#bfe8ff'],
     boss: { name: 'Il Critico', hp: 26, v: 1100, vx: 400, sv: 420, n: 4, idle: 1.3, glass: 1, seq: 'HTSHHT', shh: 'Inaudibile!' },
     verses: ['Si apre il sipario e inciampo nel velluto', 'ma il pubblico applaude, l\'avrà già saputo', 'O luna di cartone, o nuvola di scena', 'io canto per chi manca, con l\'anima piena', 'Terrò questa nota finché non vi ritrovo', 'e se la voce cade, la rialzo di nuovo'],
-    hints: [[300, 560, 'Tieni premuto X: l\'acuto rompe il vetro', 'Tieni premuto Slap: l\'acuto rompe il vetro'], [760, 1010, 'Sul palchetto, tieni l\'acuto: ti solleva', 'Sul palchetto, tieni l\'acuto: ti solleva'], [2960, 3220, 'Tieni l\'acuto per salire', 'Tieni l\'acuto per salire']],
+    zone: ['foyer', 'palchi', 'quinte', 'loggione', 'soffitta', 'prima'], wall: 'glass',
     talk: {
       intro: [['Ferry', 'Una parrucca. Bianca. Con i BOCCOLI.'], ['Ferry', 'Ooooh! ...Ma che voce ho? OOOOOOH! Scusate. Non mi fermo più.']],
       zia1: [['Zia Vinile', 'Bravo! Bravissimo! Zia ha pianto, e non hai ancora iniziato.'], ['Zia Vinile', 'Tieni premuto lo slap e tieni l\'acuto: i vetri si rompono, i palchetti salgono, i nemici si commuovono e indietreggiano.'], ['Zia Vinile', 'Il fiato però finisce. Respira, tesoro.']],
       zia2: [['Zia Vinile', 'Il Critico. Non gli è mai piaciuto niente. Nemmeno il silenzio, ed è lui che l\'ha ordinato.'], ['Zia Vinile', 'Quando si chiude nella teca di vetro, i colpi non servono. Serve l\'acuto.']],
       boss: [['Il Critico', 'Una volpe in parrucca. Zero stelle. E non ho ancora visto niente.'], ['Ferry', 'Allora si metta comodo. Ah, lei È una poltrona.']],
       won: [['Il Critico', 'È stato... è stato... snif... BELLISSIMO!'], ['Ferry', 'L\'ultima porta. Teatro pieno. Taccuino, questa la cantiamo per loro.']],
-      end: [['Una voce dal nastro', 'Bis! Bis! Quello in prima fila che piange è papà.'], ['Ferry', 'Vi vedo! Vi vedo dietro il sipario!'], ['Una voce dal nastro', 'Ci manca ancora qualche pezzo di nastro, amore. Trovali tutti, e usciamo.']] } },
-    ({ G, P, N, T, L, V, C, M, S, Z }) => {
-      G(-900, 600, 1700); C(60, 600); Z(230, 600); M('glass', 580, 340, 30, 260); N(650, 540, 3); P('lift', 830, 600, 160, { ay: 270 });
-      G(1010, 330, 420); T(1240, 330, 70); C(1100, 330); V(1340, 190); P('mov', 1530, 340, 140, { ax: 70 }); P('mov', 1810, 350, 140, { ay: 70 }); N(1560, 280, 2); N(1850, 250, 2);
-      G(2040, 420, 500); M('glass', 2260, 170, 30, 250); T(2410, 420, 60); C(2140, 420); N(2330, 360, 3);
-      G(2540, 600, 500); C(2600, 600); P('speaker', 2690, 540, 120); P('n', 2830, 280, 180); V(2920, 225); T(2920, 600, 60); P('lift', 3055, 600, 160, { ay: 330 });
-      G(3230, 270, 380); T(3420, 270, 70); C(3300, 270); N(3680, 230, 9, 56, 40); L(3920, 200, 90); G(4200, 480, 400); M('glass', 4400, 230, 30, 250); C(4290, 480); N(4470, 420, 2);
-      P('lift', 4650, 480, 150, { ay: 180 }); P('lift', 4860, 330, 150, { ay: 130 }); G(5060, 200, 310); V(5230, 60); C(5310, 200); N(4700, 240, 2);
-      P('beat', 5430, 240, 130, { i: 0 }); P('beat', 5620, 300, 130, { i: 1 }); P('mov', 5830, 360, 130, { ax: 60 }); V(5890, 215); N(5495, 180); N(5685, 240);
-      G(6050, 600, 2500); C(6150, 600); M('glass', 6320, 350, 30, 250); T(6480, 600, 70); T(6640, 600, 50); Z(6770, 600); C(6900, 600); N(6380, 540, 3); P('lift', 7200, 600, 140, { ay: 170 }); P('lift', 7700, 600, 140, { ay: 170 });
-    });
+      end: [['Una voce dal nastro', 'Bis! Bis! Quello in prima fila che piange è papà.'], ['Ferry', 'Vi vedo! Vi vedo dietro il sipario!'], ['Una voce dal nastro', 'Ci manca ancora qualche pezzo di nastro, amore. Trovali tutti, e usciamo.']] } };
+  const opera = set('opera', opera0, [
+    ['Il foyer', 0, q => q.g(620, 600, { gap: 0, c: 0, m: [120, 420], h: 'Tieni premuto X: l\'acuto rompe il vetro', n: 3 }).g(460, 500, { t: [300] }).g(460, 420, { m: [250] }).gl(500, 560, 440, { t: [290] }).g(620, 600, { m: [240, 460] }).g(440, 480, { s: [260] }).g(420, 400, { m: [220] }).fine()],
+    ['I palchi', ['Che poltroncine. Che velluto. Che... SALGONO?'], q => q.lift(270, { h: 'Sul palchetto, tieni l\'acuto: ti solleva' }).g(440, 330, { gap: 20, t: [290] }).gl(520, 560, 420).lift(300).g(420, 260, { gap: 20, n: 4 }).mov({ ax: 70, dy: 20 }).g(460, 420, { m: [260] }).lift(260, { v: 1 }).g(400, 160, { gap: 20, t: [260], v: 1 }).gl(620, 560, 420).fine()],
+    ['Dietro le quinte', ['Corde, carrucole, una luna di cartone. È qui che nasce la magia. E la polvere.'], q => q.mov({ ax: 80 }).mov({ ay: 80 }).g(440, 480, { m: [250] }).mov({ ax: 70, dy: -30 }).g(420, 420, { t: [270], hi: 60, v: 1 }).mov({ ay: 90 }).mov({ ax: 80 }).g(460, 460, { s: [260] }).gl(500, 560, 420, { m: [230] }).lift(240).g(400, 320, { gap: 20, t: [260] }).fine()],
+    ['Il loggione', ['Più si sale, meno si paga, meglio si sente. Lo diceva papà.'], q => q.lift(260).g(400, 340, { gap: 20, m: [220] }).lift(200).g(400, 140, { gap: 20, t: [260] }).gl(620, 580, 460, { s: [260] }).lift(230).lift(200).g(420, 150, { gap: 20, n: 4 }).gl(620, 560, 440, { m: [240] }).lift(280).g(400, 280, { gap: 20, t: [260], hi: 60, v: 1 }).fine()],
+    ['La soffitta dei costumi', ['Cento parrucche. La mia resta la più ridicola.'], q => q.ch('beat', 3, -25).g(440, 500, { m: [250] }).ch('beat', 2, -20).mov({ ax: 70 }).g(420, 440, { t: [280] }).lift(240).g(400, 200, { gap: 20 }).ch('beat', 3, 20, { v: 1 }).g(460, 300, { m: [250] }).gl(540, 540, 420, { s: [240] }).ch('beat', 4, -25).g(400, 420, { t: [260] }).fine()],
+    ['La prima', ['Teatro pieno. Ginocchia molli. Boccoli perfetti.'], q => q.g(560, 600, { m: [160], hi: 260 }).lift(280).g(400, 320, { gap: 20, t: [260] }).ch('beat', 2, 0).mov({ ax: 70 }).g(460, 340, { m: [250] }).gl(540, 580, 440).lift(260).g(400, 320, { gap: 20, s: [230] }).up(400, 200, { t: [260], v: 1 }).gl(620, 540, 420, { m: [230] }).ch('beat', 3, -20).fine({ m: [240] })],
+  ], ['Il palco vuoto', ['...', 'La mia voce non esce. Il pubblico non respira.', 'Allora un colpo. Poi un altro. E il sipario si alza.']], A => { A.P('lift', 960, 600, 140, { ay: 170 }); A.P('lift', 1500, 600, 140, { ay: 170 }); });
+
   /* Mondo 1, Groovopoli: sei livelli e, al settimo, il boss nel silenzio. Ogni livello insegna una cosa sola, l'ultimo le mescola. */
   const FK = (n, zone, name, o, build) => world('funk', { n, zone, name, dk: 4, arena: null, door: null, boss: null, titleX: 330, hot: ['#ffc21f', '#e5197d', '#0fb5a6', '#ff7a1a'], verses: VERSES, talk: { ...TALK, ...o.talk }, ...o, talk: { ...TALK, ...o.talk } }, build);
   const ex = (x, y = 600) => ({ exit: { x, y }, end: x + 150 });

@@ -8,8 +8,8 @@ addEventListener('resize', size); size();
 
 /* ---------- stato ---------- */
 let ID = 'funk'; try { ID = localStorage.getItem('ferry-mondo') || 'funk'; } catch (e) { } if (!LEVELS[ID]) ID = 'funk';
-const KEY = id => id === 'funk' ? 'ferry-funk-2' : `ferry-${id}-1`;
-const load = id => { try { const g = k => JSON.parse(localStorage.getItem(k)), q = g(KEY(id)); if (q || id !== 'funk') return q; const v = g('ferry-funk-1'); return v && { own: v.own || [], end: v.end || 0, max: v.end ? 7 : 1 }; } catch (e) { return null; } }; // il funk di prima era un livello solo: restano i versi e il finale
+const KEY = id => `ferry-${id}-2`;
+const load = id => { try { const g = k => JSON.parse(localStorage.getItem(k)), q = g(KEY(id)); if (q) return q; const v = g(`ferry-${id}-1`); return v && { own: v.own || [], end: v.end || 0, max: v.end ? 7 : 1 }; } catch (e) { return null; } }; // prima ogni mondo era un livello solo: restano i versi e il finale
 const LV = id => Array.isArray(LEVELS[id]); // un mondo diviso in livelli
 const use = (id, n) => { ID = id; LEVEL = LV(id) ? LEVELS[id][(n || 1) - 1] : LEVELS[id]; VERSES = LEVEL.verses; HOT = LEVEL.hot; };
 let HOT; use(ID, (load(ID) || {}).n);
@@ -66,7 +66,7 @@ $('bMap').onclick = map;
 function mute() { $('bMute').textContent = 'Audio: ' + (Snd.mute() ? 'spento' : 'acceso'); }
 function pause(on) { if (on && state === 'play') { state = 'pause'; show('pause'); Snd.pause(true); $('bRes').focus(); } else if (!on && state === 'pause') { state = 'play'; show(null); Snd.pause(false); } }
 function title() { Snd.pause(false); Snd.S.boss = false; Snd.S.song = null; Snd.S.quiet = false; quiet = null; Snd.S.mode = 'none'; state = 'title'; F = false; wipe = null; labels(); show('title'); }
-function labels() { const c = S.cp >= 0 || S.won || S.max > 1 || S.book && LEVEL.n === 1, w = INFO(ID); $('bCont').hidden = !c; $('bPlay').textContent = c ? 'Da capo' : 'Gioca'; $('where').textContent = `Mondo ${w[1]}: ${LEVEL.n ? `livello ${S.n || 1}, ${LEVELS[ID][(S.n || 1) - 1].name}` : w[2]}. Meglio con le cuffie.`; }
+function labels() { const c = S.cp >= 0 || S.won || S.max > 1 || S.n > 1 || S.book && LEVEL.n === 1, w = INFO(ID); $('bCont').hidden = !c; $('bPlay').textContent = c ? 'Da capo' : 'Gioca'; $('where').textContent = `Mondo ${w[1]}: ${LEVEL.n ? `livello ${S.n || 1}, ${LEVELS[ID][(S.n || 1) - 1].name}` : w[2]}. Meglio con le cuffie.`; }
 addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 /* taccuino */
@@ -281,7 +281,7 @@ function rules(dt) {
     if (key.slap && F && p.hurt <= 0 && breath < 3) { if (!mech.hold) mech.snd = 0; mech.hold = Math.min(1, mech.hold + dt / .5); breath += dt; if (mech.hold > .3 && !mech.snd) { mech.snd = 1; Snd.fx('acuto'); } } else { mech.hold = Math.max(0, mech.hold - dt * 5); if (!key.slap) breath = Math.max(0, breath - dt * 6); }
     if (mech.hold >= .8) { for (const w of LEVEL.walls) if (!w.br && Math.abs(w.x + w.w / 2 - p.x) < 300 && p.y > w.y - 80 && p.y < w.y + w.h + 80) breakWall(w);
       for (const f of foes) if (!f.dead && Math.abs(f.x - p.x) < 280 && Math.abs(f.y - p.y) < 160) { f.x += Math.sign(f.x - p.x) * 190 * dt; if (Math.abs(f.x - f.x0) > f.r + 60) killFoe(f); }
-      if (boss && boss.sh && Math.abs(boss.x - p.x) < 480) { boss.sh = false; Snd.fx('glass'); burst(boss.x, boss.y - 150, 30, ['#ffffff', '#bfe8ff'], 560); pop('In frantumi!', boss.x, boss.y - 330, HOT[0]); boss.t = 1.6; } }
+      if (boss && boss.sh && Math.abs(boss.x - p.x) < 480) { boss.sh = false; Snd.fx('glass'); if (quiet) { quiet.k = 1; Snd.fx('tamburo', 100); } burst(boss.x, boss.y - 150, 30, ['#ffffff', '#bfe8ff'], 560); pop('In frantumi!', boss.x, boss.y - 330, HOT[0]); boss.t = 1.6; } }
   }
 }
 const dust = n => { for (let i = 0; i < n; i++) parts.push({ x: p.x + (Math.random() - .5) * 30, y: p.y, vx: (Math.random() - .5) * 200, vy: -Math.random() * 90, t: .35, r: 6 + Math.random() * 5, c: F ? '#fff1cf' : '#b9bcc6' }); };
@@ -303,7 +303,7 @@ function bossStep(dt) {
     if (b.y >= 600) { b.y = 600; b.sq = 1; shake = 14; Snd.fx('boom'); for (const d of [-1, 1]) { shocks.push({ x: b.x + d * 90, d, t: 0 }); if (B.echo) shocks.push({ x: b.x + d * 90, d, t: -B.echo }); } b.st = 'idle'; b.t = B.idle * (B.seq[b.n % B.seq.length] === 'h' ? .25 : rage ? .6 : 1); }
   } else if (b.st === 'throw') {
     if (b.t <= 0) { for (let i = 0; i < B.n + +rage; i++) minis.push({ x: b.x + b.dir * 60, y: b.y - 170, vx: b.dir * (170 + i * 435 / B.n), vy: -640 + i * 60, dead: 0 }); Snd.fx('bounce'); b.st = 'idle'; b.t = rage ? 1 : 1.5; }
-  } else if (b.st === 'shh' && b.t <= 0) { b.sh = true; if (quiet) b.shT = 2.4; else if (F && !B.glass) { F = false; wipe = { t: 0, x: b.x, y: b.y - 130, to: false }; Snd.muffle(true); Snd.fx('off'); } b.st = 'idle'; b.t = 1.6; }
+  } else if (b.st === 'shh' && b.t <= 0) { b.sh = true; if (quiet && !B.glass) b.shT = 2.4; else if (F && !B.glass) { F = false; wipe = { t: 0, x: b.x, y: b.y - 130, to: false }; Snd.muffle(true); Snd.fx('off'); } b.st = 'idle'; b.t = 1.6; }
   if (box(b.x, b.y - 8, 68, 205)) { if (p.vy > 100 && p.y < b.y - 150) { p.vy = -820; p.jumped = false; hitBoss(2); } else if (p.inv <= 0) { hurt(p.x < b.x ? -1 : 1); if (b.st === 'idle') b.t = Math.max(b.t, 1.2); } }
   for (const s of shocks) { s.t += dt; if (s.t < 0) continue; s.x += s.d * B.sv * dt; if (Math.abs(p.x - s.x) < 34 && p.y > 566) hurt(s.d); } shocks = shocks.filter(s => s.t < 1.9 * 430 / B.sv);
   for (const m of minis) { m.vy += 1500 * dt; m.x += m.vx * dt; m.y += m.vy * dt; if (m.y > 590) { m.y = 590; m.vy = -430; m.b = (m.b || 0) + 1; if (m.b > 3) m.dead = 1; } if (!m.dead && Math.abs(p.x - m.x) < 32 && m.y > p.y - 85 && m.y < p.y + 12) { m.dead = 1; hurt(Math.sign(m.vx)); } } minis = minis.filter(m => !m.dead);
