@@ -21,28 +21,61 @@
 <section id="title" class="scr">
   <div class="logo"><h1>Ferry</h1><p>e il nastro perduto</p></div>
   <div class="menu">
-    <button id="bPlay" class="big">Gioca</button>
-    <button id="bCont" hidden>Continua</button>
-    <button id="bMap">I mondi</button>
-    <button id="bFilm">Il filmato</button>
-    <div id="load" hidden><p id="loadT">Costruisco Groovopoli</p><div><i id="bar"></i></div></div>
-    <p class="hint" id="where"></p>
+    <nav id="tasti" aria-label="Menu principale">
+      <button id="bCont" class="nastro" hidden><i></i><span>Continua partita<small id="where"></small></span></button>
+      <button id="bPlay" class="nastro"><i></i><span>Nuova partita</span></button>
+      <button id="bOpz" class="nastro"><i></i><span>Impostazioni</span></button>
+    </nav>
+    <div id="nuova" class="foglio" role="alertdialog" aria-labelledby="nvT" aria-describedby="nvP" hidden>
+      <h2 id="nvT">Ricominci da capo?</h2>
+      <p id="nvP"></p>
+      <div class="row"><button id="nvNo">Annulla</button><button id="nvSi">Ricomincia</button></div>
+    </div>
+    <div id="load" role="status"><p id="loadT"></p><div><i id="bar"></i></div></div>
   </div>
 </section>
 
 <section id="pause" class="scr dim" hidden>
   <div class="tape">
     <h2>Pausa</h2>
-    <dl>
-      <dt>Muoviti</dt><dd>Frecce o A D</dd>
-      <dt>Salta</dt><dd>Spazio, W o freccia su</dd>
-      <dt>Plana</dt><dd>Tieni premuto il salto in aria</dd>
-      <dt>Slap di basso</dt><dd>X o J</dd>
-      <dt>Walkman</dt><dd>C, K o Shift</dd>
-      <dt>Taccuino</dt><dd>N</dd>
-      <dt>Muto</dt><dd>M</dd>
-    </dl>
-    <div class="row"><button id="bRes" class="big">Riprendi</button><button id="bMute">Audio: acceso</button><button id="bQuit">Esci al titolo</button></div>
+    <p id="paP"></p>
+    <div class="pila"><button id="bRes" class="big">Riprendi</button><button id="bOpz2">Impostazioni</button><button id="bMap">I mondi</button><button id="bQuit">Esci al titolo</button></div>
+  </div>
+</section>
+
+<section id="opz" class="scr dim" role="dialog" aria-modal="true" aria-labelledby="opT" hidden>
+  <div class="tape">
+    <header><h2 id="opT">Impostazioni</h2><button id="opX">Indietro</button></header>
+    <div class="scelte">
+      <label class="riga"><span>Musica</span><input id="oMus" type="range" min="0" max="10" step="1"><output for="oMus"></output></label>
+      <label class="riga"><span>Effetti</span><input id="oEff" type="range" min="0" max="10" step="1"><output for="oEff"></output></label>
+      <div class="grafica" role="radiogroup" aria-labelledby="gfT"><span id="gfT">Grafica</span><div class="gruppo">
+        <label><input type="radio" name="gfx" value="auto"><span>Automatica</span></label><label><input type="radio" name="gfx" value="alta"><span>Alta</span></label><label><input type="radio" name="gfx" value="media"><span>Media</span></label><label><input type="radio" name="gfx" value="bassa"><span>Bassa</span></label>
+      </div></div>
+      <label class="riga leva"><span>Movimento ridotto</span><input id="oCalm" type="checkbox" role="switch"></label>
+      <div class="row"><button id="bMute">Audio: acceso</button><button id="bFilm">Rivedi il filmato</button></div>
+    </div>
+    <div class="comandi">
+      <h3>Comandi</h3>
+      <dl class="tastiera">
+        <dt>Muoviti</dt><dd><kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd></dd>
+        <dt>Salta</dt><dd><kbd>Spazio</kbd> <kbd>↑</kbd> o <kbd>W</kbd></dd>
+        <dt>Plana</dt><dd>Tieni premuto il salto</dd>
+        <dt>Slap di basso</dt><dd><kbd>X</kbd> o <kbd>J</kbd></dd>
+        <dt>Walkman</dt><dd><kbd>C</kbd> <kbd>K</kbd> o <kbd>Shift</kbd></dd>
+        <dt>Taccuino</dt><dd><kbd>N</kbd></dd>
+        <dt>Pausa</dt><dd><kbd>Esc</kbd> o <kbd>P</kbd></dd>
+        <dt>Muto</dt><dd><kbd>M</kbd></dd>
+      </dl>
+      <dl class="dita">
+        <dt>Muoviti</dt><dd>Le due frecce, a sinistra</dd>
+        <dt>Salta</dt><dd>Il tasto arancione</dd>
+        <dt>Plana</dt><dd>Tieni premuto Salta</dd>
+        <dt>Slap di basso</dt><dd>Il tasto rosa</dd>
+        <dt>Walkman</dt><dd>Il tasto verde acqua</dd>
+        <dt>Taccuino, Pausa</dt><dd>In alto a destra</dd>
+      </dl>
+    </div>
   </div>
 </section>
 
@@ -72,6 +105,7 @@
   <div id="worlds"></div>
 </section>
 
+<div id="salvato" role="status" aria-live="polite"></div>
 <div id="film" hidden><canvas></canvas><p id="filmT" aria-live="polite"><b></b><span></span></p><button id="filmX">Salta</button></div>
 <div id="dlg" hidden role="dialog" aria-live="polite"><b id="dWho"></b><p id="dTxt"></p><button id="dNext">Avanti</button></div>
 
@@ -79,6 +113,7 @@
 <script src="core.js"></script>
 <script src="dsp.js"></script>
 <script src="music.js"></script>
+<script src="opzioni.js"></script>
 <script src="audio.js"></script>
 <script src="level.js"></script>
 <script src="levels.js"></script>
@@ -91,6 +126,8 @@
 <script src="world.js"></script>
 <script src="voci.js"></script>
 <script src="filmato.js"></script>
+<script src="save.js"></script>
 <script src="game.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>

@@ -1,16 +1,23 @@
 'use strict';
-/* Il fonico: mette in fila la partitura di dsp.js, la mixa con riverbero, eco e wah, e detta il tempo al gioco. */
+/* Il fonico: mette in fila la partitura di dsp.js, la mixa con riverbero, eco e wah, e detta il tempo al gioco.
+   I due volumi delle impostazioni (Opz.musica, Opz.effetti) stanno in fondo alle due strade e a 1 non cambiano nulla:
+   - musica: tutto quello che passa dal banco (batteria, basso, tastiere, fiati, solista, fruscio, canto di Ferry), con stanza ed eco;
+   - effetti: tutto quello che nasce in fx(): salti, slap, dischi, colpi, accordi dello slap jazz, acuto, parlato, e i colpi di
+     batteria del boss nel silenzio (tamburo), perché li suona chi gioca. La loro coda di riverbero esce dalla stanza della musica;
+   - filmato: voci, rumori e carillon sono un nastro solo, che entra da Snd.vol e segue il più alto dei due volumi.
+   Muto (M) sta sul generale, dopo tutto. */
 const Snd = (() => {
   let BD = 60 / DSP.BPM, SD = BD / 4; const S = { mode: 'none', level: 0, boss: false, song: null }, bus = {}, bufs = {};
-  let ctx, out, tone, music, sfx, duck, wah, noiseB, revG, delLP, delFB, delOut, U = null, qui = 'funk', off = false, live = [], t0 = 0, step = 0, muted = false, fake = 0, giri = 0; const hz = m => 440 * 2 ** ((m - 69) / 12);
+  const V = k => (window.Opz ? Opz[k] : 1) ** 2; // l'orecchio sente in potenza: a metà corsa suona la metà
+  let capo, volM, ctx, out, tone, music, sfx, duck, wah, noiseB, revG, delLP, delFB, delOut, U = null, qui = 'funk', off = false, live = [], t0 = 0, step = 0, muted = false, fake = 0, giri = 0; const hz = m => 440 * 2 ** ((m - 69) / 12);
   const G = (v, ...to) => { const g = ctx.createGain(); g.gain.value = v; to.forEach(t => g.connect(t)); return g; };
   function init() {
     if (ctx) { ctx.resume(); return; }
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      Snd.vol = G(muted ? 0 : .9, ctx.destination);
-      out = ctx.createDynamicsCompressor(); out.threshold.value = -13; out.ratio.value = 3.2; out.attack.value = .012; out.release.value = .16; out.connect(Snd.vol);
-      tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 19000; tone.connect(out);
+      capo = G(muted ? 0 : .9, ctx.destination); Snd.vol = G(Math.max(V('musica'), V('effetti')), capo);
+      out = ctx.createDynamicsCompressor(); out.threshold.value = -13; out.ratio.value = 3.2; out.attack.value = .012; out.release.value = .16; out.connect(capo); volM = G(V('musica'), out);
+      tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 19000; tone.connect(volM);
       const sat = ctx.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); } sat.curve = cv; sat.connect(tone); music = G(.62, sat);
       // stanza: riverbero generato
       const ir = ctx.createBuffer(2, ctx.sampleRate * 1.7 | 0, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; l += ((Math.random() * 2 - 1) - l) * (.75 - .33 * t); d[i] = l * Math.exp(-t * 4.2) * (t < .012 ? 0 : 1); } }
@@ -20,7 +27,7 @@ const Snd = (() => {
       const B = (n, v, pan, r, dest = duck) => { const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (p.pan) p.pan.value = pan; p.connect(dest); if (r) p.connect(G(r, rev)); bus[n] = G(v, p); bus[n].v = v; bus[n].pan = p.pan; bus[n].pn = pan; if (n !== 'echo' && n !== 'vox' && n !== 'amb') { bus[n].send = G(0, del); p.connect(bus[n].send); } };
       B('drum', .95, 0, .1, music); B('bass', .6, 0, 0); B('keys', 1.35, -.28, .35); B('horn', .0001, .3, .34); B('lead', .0001, -.06, .3); B('pad', 1.5, .1, .5); B('amb', .8, 0, 0, music); B('echo', 1.2, .15, .3); bus.echo.connect(del); B('vox', 1, 0, .3); bus.vox.send = G(.16, del); bus.vox.connect(bus.vox.send);
       B('gtr', .0001, -.4, .14); const gm = G(1); wah = ctx.createBiquadFilter(); wah.type = 'peaking'; wah.Q.value = 2.2; wah.gain.value = 13; wah.frequency.value = 1200; gm.connect(wah).connect(bus.gtr); bus.gtrIn = gm;
-      sfx = G(.55, out); sfx.connect(G(.18, rev));
+      sfx = G(.55 * V('effetti'), out); sfx.connect(G(.18, rev));
       noiseB = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); noiseB.getChannelData(0).set(DSP.noise(ctx.sampleRate / DSP.SR + .01).subarray(0, ctx.sampleRate));
       t0 = ctx.currentTime + .1 - fake * BD; step = Math.ceil(fake * 4); banco(); ctx.resume(); setInterval(tick, 25);
     } catch (e) { console.warn(e); ctx = null; }
@@ -46,6 +53,15 @@ const Snd = (() => {
     const e = U ? U.eco : [3, .58, 1900]; wah.gain.value = U ? 0 : 13; music.gain.value = mg(); revG.gain.value = .55 * (U && U.rev || 1); Snd.del.delayTime.value = SD * e[0]; delLP.frequency.value = e[2]; delFB.gain.value = e[1];
     for (const n in bus) if (n !== 'gtrIn') { const b = bus[n]; if (!['gtr', 'horn', 'lead'].includes(n)) b.gain.value = vol(n); if (b.pan) b.pan.value = U && U.pan && U.pan[n] !== undefined ? U.pan[n] : b.pn; if (b.send) b.send.gain.value = U && U.send && U.send[n] !== undefined ? U.send[n] : n === 'vox' ? .16 : 0; } Snd.mix();
   }
+  function volumi() { if (!ctx) return; const s = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .02); s(volM.gain, V('musica')); s(sfx.gain, .55 * V('effetti')); s(Snd.vol.gain, Math.max(V('musica'), V('effetti'))); }
+  /* Assaggio per i cursori: in pausa il gioco è sospeso, quindi suona in un contesto tutto suo e non sposta il tempo. */
+  let pv = null; const ass = {};
+  function prova(k) {
+    if (muted) return; try { pv = pv || new (window.AudioContext || window.webkitAudioContext)(); pv.resume(); (ass.v || []).forEach(n => { try { n.stop(); } catch (e) { } }); ass.v = [];
+      for (const [id, v, t] of k === 'musica' ? [['ep:64', .5, 0], ['ep:67', .5, 0], ['ep:71', .5, 0], ['ep:74', .5, .18], ['ep:76', .5, .36]] : [['snare', .6, 0], ['kick', .7, .14]]) { const d = ass[id] = ass[id] || (() => { const q = DSP.get(id), b = pv.createBuffer(1, q.length, q.sr || DSP.SR); b.getChannelData(0).set(q); return b; })(), n = pv.createBufferSource(), g = pv.createGain(); n.buffer = d; g.gain.value = v * .8 * V(k); n.connect(g).connect(pv.destination); n.start(pv.currentTime + .02 + t); ass.v.push(n); }
+    } catch (e) { console.warn(e); }
+  }
+  if (window.Opz) Opz.quando(volumi);
   function osc(type, f, t, d, peak, o = {}) { const n = ctx.createOscillator(), g = ctx.createGain(); n.type = type; n.frequency.setValueAtTime(f, t); if (o.to) n.frequency.exponentialRampToValueAtTime(o.to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + (o.a || .005)); g.gain.exponentialRampToValueAtTime(.0001, t + d); let e = n; if (o.f) { e = ctx.createBiquadFilter(); e.type = o.ft || 'lowpass'; e.Q.value = o.q || 1; e.frequency.setValueAtTime(o.f, t); if (o.f2) e.frequency.exponentialRampToValueAtTime(o.f2, t + d); n.connect(e); } e.connect(g).connect(sfx); n.start(t); n.stop(t + d + .05); }
   function hiss(t, d, peak, f, ft, f2) { const n = ctx.createBufferSource(), q = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseB; n.loop = true; q.type = ft; q.frequency.setValueAtTime(f, t); if (f2) q.frequency.exponentialRampToValueAtTime(f2, t + d); q.Q.value = 1; g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); n.connect(q).connect(g).connect(sfx); n.start(t, Math.random() * .8); n.stop(t + d + .02); }
   return {
@@ -67,7 +83,7 @@ const Snd = (() => {
     warm(v) { v.forEach((l, i) => DSP.sing(l, i, S.mode).forEach(n => DSP.get(n.k))); },
     sing(line, v, b0) { if (ctx) for (const n of DSP.sing(line, v, S.mode)) hit(n.k, .95, bus.vox, t0 + (b0 + n.t) * BD); },
     pause(p) { if (ctx) p ? ctx.suspend() : ctx.resume(); },
-    mute() { muted = !muted; if (ctx) Snd.vol.gain.value = muted ? 0 : .9; return muted; },
+    mute() { muted = !muted; if (ctx) capo.gain.value = muted ? 0 : .9; dispatchEvent(new Event('ferry-muto')); return muted; }, get muto() { return muted; }, prova,
     fx(n, a0) { const a = a0 || 0;
       if (!ctx || ctx.state !== 'running' || S.quiet && n !== 'tamburo') return; const t = ctx.currentTime, W = DSP.tunes && DSP.tunes[qui], P = W ? W.fx : [76, 79, 81, 83, 86, 88, 91, 93, 95, 98, 100], FX = W && W.sfx || {}, ar = (L, v, d) => L.forEach((k, i) => hit(k, v, sfx, t + i * d));
       ({

@@ -21,7 +21,7 @@ const LEVELS = (() => {
     const say = h => h && H.push([c.x - 330, c.x + 60, h, h.replace(/Spazio/g, 'Salta').replace(/\bX\b/g, 'Slap')]);
     const q = {
       g(w, y, f = {}) {
-        const x = c.x + (f.gap ?? D), sp = (f.s || []).map((t, i, L) => L.length > 1 ? t : Math.max(t, y - c.y > 60 ? 340 : 250)); if (sp.length) w = Math.max(w, sp[sp.length - 1] + 320); say(f.h); A.G(x, y, w); if (f.c !== 0) A.C(x + 80, y); for (const t of f.t || []) A.T(x + t, y, Math.min(80, w - t - 40, t - 40)); for (const t of sp) A.S(x + t, y); // spuntoni mai dove si atterra, e dopo c'è lo spazio per fermarsi
+        const x = c.x + (f.gap ?? D), sp = (f.s || []).map((t, i, L) => L.length > 1 ? t : Math.max(t, y - c.y > 60 ? 340 : 250)); if (sp.length) w = Math.max(w, sp[sp.length - 1] + 320); say(f.h); A.G(x, y, w); if (f.c !== 0) A.C(x + 80, y); for (const t of f.t || []) A.T(x + t, y, Math.min(80, Math.max(20, t - 130), w - t - 40, t - 40)); for (const t of sp) A.S(x + t, y); // spuntoni mai dove si atterra, e dopo c'è lo spazio per fermarsi
         for (const t of f.m || []) A.M(o.wall, x + t, y - (o.wall === 'glass' ? 250 : 230), o.wall === 'glass' ? 30 : 34, o.wall === 'glass' ? 250 : 230); for (const t of f.pad || []) A.R(x + t[0], y, t[1]);
         if (f.n) A.N(x + (f.nx || 150), y - 60, f.n); if (f.hi) { A.P('speaker', x + f.hi, y - 60, 120); A.P('n', x + f.hi + 170, y - 300, 210); A.N(x + f.hi + 190, y - 350, 4, 50); if (f.v) A.V(x + f.hi + 300, y - 410); } else if (f.v) A.V(x + w - 100, y - 170);
         if (f.l) A.L(x + w / 2, y - 210, 90); c.x = x + w; c.y = y; return q;
