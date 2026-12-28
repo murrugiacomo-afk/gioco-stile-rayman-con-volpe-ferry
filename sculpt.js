@@ -172,32 +172,40 @@ const SAR = (() => {
   const BEZ = `uniform vec3 uB[4];uniform vec3 uFr;uniform float uLn,uWd;
 void bez(vec3 r,vec3 n,out vec3 p,out vec3 m){float t=clamp(r.y/uLn,0.,1.),h=1.-t;p=uB[0]*h*h*h+uB[1]*3.*h*h*t+uB[2]*3.*h*t*t+uB[3]*t*t*t;vec3 T=normalize((uB[1]-uB[0])*h*h+(uB[2]-uB[1])*2.*h*t+(uB[3]-uB[2])*t*t+vec3(1e-4,1e-4,0.));vec3 X=normalize(uFr-T*dot(uFr,T)),Z=cross(X,T);p+=(X*r.x+Z*r.z)*uWd+T*(r.y-t*uLn);m=X*n.x+T*n.y+Z*n.z;}`;
   const JAW = 'uniform float uJaw,uSm;attribute float aW;vec3 jawP(vec3 p,float w){float a=-uJaw*w;vec2 c=p.xy-vec2(5.,-6.);return vec3(vec2(5.,-6.)+vec2(c.x*cos(a)-c.y*sin(a),c.x*sin(a)+c.y*cos(a)),p.z);}';
+  /* molle nel vertice: uv = (peso, quale molla 1-3), aW = quanto sale il labbro di sotto a bocca chiusa (negativo: denti che rientrano) */
+  const SPR = `attribute float aW;uniform vec3 uS[3],uPv[3];uniform vec4 uF;uniform float uOnF;
+vec3 sprR(vec3 q,vec3 s,float w){float a=s.x*w,b=s.y*w;q=vec3(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a),q.z);return vec3(q.x,q.y*cos(b)-q.z*sin(b),q.y*sin(b)+q.z*cos(b));}
+vec3 sprN(vec3 n,vec2 u){int i=int(u.y+.5);return i>0?sprR(n,uS[i-1],u.x):n;}
+vec3 sprP(vec3 p,vec2 u,float w){int i=int(u.y+.5);if(i>0){vec3 s=uS[i-1],v=uPv[i-1];return v+sprR((p-v)*(1.-clamp(s.z*min(1.,u.x*4.),0.,1.)),s,u.x);}if(uOnF<.5)return p;
+float c=-10.+p.z*p.z*.026+p.z*.07,d=p.y-c,k=(p.z-1.)*(p.z-1.)/170.,m=exp(-d*d/70.)*smoothstep(2.,12.,p.x)*smoothstep(1.,-3.,p.y);if(w>0.)p.y+=w*(1.-uF.x);else p.x+=w*(1.-min(uF.x,1.));p.y+=m*(uF.y*min(k,1.6)*4.5+uF.w*p.z*.22);p.z=mix(p.z,(p.z-1.)*.56+1.,uF.z*m);p.x+=uF.z*m*2.4;return p;}`;
+  const spring = face => ({ uS: { value: [V3(), V3(), V3()] }, uPv: { value: [V3(), V3(), V3()] }, uF: { value: new THREE.Vector4(1, 0, 0, 0) }, uOnF: { value: face ? 1 : 0 } });
   const bend = L => ({ uB: { value: [V3(), V3(), V3(), V3()] }, uFr: { value: V3(1, 0, 0) }, uLn: { value: L }, uWd: { value: 1 } });
   const FR = `uniform highp sampler2DArray uDet;varying vec3 vQ,vN0;varying vec2 vUu,vRM;flat varying float vLay;
 vec4 tx(vec2 p,float l){return texture(uDet,vec3(p,l));}`;
-  const hooks = (s, B, J) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aM;uniform vec3 uPal[6];varying vec3 vQ,vN0;varying vec2 vUu,vRM;flat varying float vLay;${B ? BEZ : ''}${J ? JAW : ''}`)
+  const hooks = (s, B, J, K) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aM;uniform vec3 uPal[6];varying vec3 vQ,vN0;varying vec2 vUu,vRM;flat varying float vLay;${B ? BEZ : ''}${J ? JAW : ''}${K ? SPR : ''}`)
       .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb*=uPal[int(aM.y+.5)];vQ=position;vN0=normal;vUu=uv;vLay=aM.x;vRM=aM.zw;');
     if (B) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 bp,objectNormal;bez(position,normal,bp,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=bp;');
     if (J) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=jawP(position,aW);');
+    if (K) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=sprN(normal,uv);').replace('#include <begin_vertex>', 'vec3 transformed=sprP(position,uv,aW);');
   };
   function cloth(o = {}) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: o.env || .8, side: o.side || THREE.FrontSide }); const pal = o.pal || { value: [V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1)] };
     m.onBeforeCompile = s => {
-      s.uniforms.uDet = { value: detail() }; s.uniforms.uPal = pal; s.uniforms.uFil = pal.fill || { value: .36 }; Object.assign(s.uniforms, o.bend || {}, o.jaw || {}); hooks(s, !!o.bend, !!o.jaw);
+      s.uniforms.uDet = { value: detail() }; s.uniforms.uPal = pal; s.uniforms.uFil = pal.fill || { value: .36 }; s.uniforms.uSoft = { value: o.soft === undefined ? 1 : o.soft }; s.uniforms.uVel = { value: o.velvet || 1 }; Object.assign(s.uniforms, o.bend || {}, o.jaw || {}, o.spr || {}); hooks(s, !!o.bend, !!o.jaw, !!o.spr);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FR).replace('#include <color_fragment>', `#include <color_fragment>
 float hv,ly=mod(vLay+.5,10.);ly=floor(ly);vec2 dH;{float sc=ly<.5?.06:ly<1.5?(vLay>9.5?1.:.05):ly<2.5?.1:ly<3.5?.085:ly<4.5?.11:ly<5.5?.035:ly<6.5?.022:ly<7.5?.05:.04;
-float bs=ly<.5?.5:ly<1.5?.8:ly<2.5?.5:ly<3.5?1.8:ly<4.5?.45:ly<5.5?.5:ly<6.5?2.4:ly<7.5?1.:.5;vec3 X=dFdx(vQ),Y=dFdy(vQ);
+float bs=ly<.5?.5:ly<1.5?.8:ly<2.5?.5:ly<3.5?1.8:ly<4.5?.45:ly<5.5?.5:ly<6.5?2.4:ly<7.5?1.:.5;if(ly<.5)bs*=uSoft;vec3 X=dFdx(vQ),Y=dFdy(vQ);
 if(vLay>9.5){vec4 a=tx(vUu,ly);hv=a.b;vec2 g=(a.rg-.502)*bs*24.;dH=vec2(dot(g,dFdx(vUu)),dot(g,dFdy(vUu)));}
 else{vec3 q=vQ*sc,w=pow(abs(normalize(vN0)),vec3(4.));w/=w.x+w.y+w.z;bool rb=ly>2.5&&ly<3.5;vec4 a=tx(q.xy,ly),b=rb?tx(q.zy,ly):tx(q.yz,ly),c=tx(q.xz,ly);hv=a.b*w.z+b.b*w.x+c.b*w.y;vec2 A=a.rg-.502,Bb=b.rg-.502,Cc=c.rg-.502;if(rb)Bb=Bb.yx;vec3 G=vec3(A.x*w.z+Cc.x*w.y,A.y*w.z+Bb.x*w.x,Bb.y*w.x+Cc.y*w.y)*bs;dH=vec2(dot(G,X),dot(G,Y));}
-float al=ly<.5?.42:ly<1.5?.45:ly<2.5?.4:ly<3.5?.8:ly<4.5?.5:ly<5.5?.7:ly<6.5?1.1:ly<7.5?.75:.25;diffuseColor.rgb*=1.+(hv-.52)*al*1.5;}`)
+float al=ly<.5?.42:ly<1.5?.45:ly<2.5?.4:ly<3.5?.8:ly<4.5?.5:ly<5.5?.7:ly<6.5?1.1:ly<7.5?.75:.25;if(ly<.5)al*=uSoft;diffuseColor.rgb*=1.+(hv-.52)*al*1.5;}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vRM.x+(.5-hv)*(ly>3.5&&ly<5.5?.5:.12),.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(vRM.y,0.);')
         .replace('#include <normal_fragment_maps>', `{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float de=dot(sx,r1);vec3 g=sign(de)*(dH.x*r1+dH.y*r2);normal=normalize(abs(de)*normal-g);}`);
-      RIMG(s); s.fragmentShader = 'uniform float uFil;\n' + s.fragmentShader; s.fragmentShader = s.fragmentShader.replace('#include <output_fragment>', '{float fz=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);outgoingLight+=diffuseColor.rgb*fz*(ly<1.5?.5:ly<3.5?.32:0.)*(ambientLightColor+.15);float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);outgoingLight+=diffuseColor.rgb*nv*uFil+uRimC*pow(1.-nv,2.4)*(.3+diffuseColor.rgb)*smoothstep(-.7,.6,normal.x*.6+normal.y)*1.5;outgoingLight=mix(outgoingLight,diffuseColor.rgb*.6,clamp(-vRM.y,0.,1.));}\n#include <output_fragment>');
-    }; m.customProgramCacheKey = () => 'sar' + !!o.bend + !!o.jaw; m.userData = { pal, keep: o.keep }; return m;
+      RIMG(s); s.fragmentShader = 'uniform float uFil,uSoft,uVel;\n' + s.fragmentShader; s.fragmentShader = s.fragmentShader.replace('#include <output_fragment>', '{float fz=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);outgoingLight+=diffuseColor.rgb*fz*uVel*(ly<1.5?.5:ly<3.5?.32:0.)*(ambientLightColor+.15);float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);outgoingLight+=diffuseColor.rgb*nv*uFil+uRimC*pow(1.-nv,2.4)*(.3+diffuseColor.rgb)*smoothstep(-.7,.6,normal.x*.6+normal.y)*1.5;outgoingLight=mix(outgoingLight,diffuseColor.rgb*.6,clamp(-vRM.y,0.,1.));}\n#include <output_fragment>');
+    }; m.customProgramCacheKey = () => 'sar' + !!o.bend + !!o.jaw + !!o.spr; m.userData = { pal, keep: o.keep }; return m;
   }
   function depth(b) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, b); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + BEZ).replace('#include <begin_vertex>', 'vec3 transformed,bn;bez(position,vec3(0.,1.,0.),transformed,bn);'); }; m.customProgramCacheKey = () => 'sardep'; return m; }
   /* due ossa -> curva morbida */
   function limb2(u, a, k, b, fr) { const B = u.uB.value, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mz = (a.z + b.z) / 2, kx = k.x + (k.x - mx) * .3, ky = k.y + (k.y - my) * .3, kz = k.z + (k.z - mz) * .3; B[0].copy(a); B[1].set(lerp(a.x, kx, .86), lerp(a.y, ky, .86), lerp(a.z, kz, .86)); B[2].set(lerp(b.x, kx, .86), lerp(b.y, ky, .86), lerp(b.z, kz, .86)); B[3].copy(b); u.uFr.value.copy(fr); }
-  return { LAY, L, mix, ss, carve, lock, prim, Suit, cloth, bend, depth, limb2, BEZ, detail };
+  return { LAY, L, mix, ss, carve, lock, prim, Suit, cloth, bend, depth, limb2, BEZ, SPR, spring, detail };
 })();

@@ -60,7 +60,7 @@ const Gfx = (() => {
     const w = new THREE.Group(), a = new THREE.Mesh(new THREE.PlaneGeometry(170, 150), haloM); a.position.set(0, ground ? 34 : 0, -46); a.renderOrder = 1; a.castShadow = false; w.add(o.root, a); if (ground) { const g = new THREE.Mesh(new THREE.PlaneGeometry(150, 110).rotateX(-Math.PI / 2), haloM); g.position.set(0, -1, 10); g.renderOrder = 1; g.castShadow = false; w.add(g); } return { root: w, foe: o.root, pose: q => o.pose(q) };
   }
   /* segnale unico delle piattaforme vere: un filo chiaro sul bordo in alto */
-  let rimG, rimM; const rimLine = w => { rimG = rimG || new THREE.BoxGeometry(1, 2.2, 9); rimM = rimM || (() => { const m = new THREE.MeshBasicMaterial({ color: C3('#ffeec4').multiplyScalar(1.5) }); m.userData.keep = m.userData.noShadow = true; return m; })(); const m = new THREE.Mesh(rimG, rimM); m.scale.x = w; m.castShadow = false; return m; };
+  let rimG, rimM; const rimLine = w => { rimG = rimG || new THREE.BoxGeometry(1, 2.2, 9); rimM = rimM || (() => { const m = new THREE.MeshBasicMaterial({ color: C3('#ffeec4').multiplyScalar(.8) }); m.userData.keep = m.userData.noShadow = true; return m; })(); const m = new THREE.Mesh(rimG, rimM); m.scale.x = w; m.castShadow = false; return m; };
   const low0 = matchMedia('(pointer: coarse)').matches;
   function decorate(F, S, d, sp) {
     const x = d.x, y = -d.y, z = -62 - rnd(d.i) * 26, c = ['#ff3fa4', '#ffb01c', '#19e0cf'][d.i % 3], k = .9 + rnd(d.i + 4) * .35;
@@ -98,7 +98,7 @@ const Gfx = (() => {
   const ghostM = c => new THREE.MeshBasicMaterial({ color: C3(c).multiplyScalar(1.6), transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending });
   let gm = {};
   function edges(w, h, d, c) { const P = new Pile(), t = 1.5, D = (L, o, ax) => { const n = Math.round(L / 20); for (let i = 0; i < n; i++) { const p = -L / 2 + (i + .5) * L / n, s = L / n * .56; P.add('e', new THREE.BoxGeometry(ax ? t * 2 : s, ax ? s : t * 2, t * 2), { x: ax ? o[0] : p, y: ax ? p : o[1], z: o[2] }); } }; for (const y of [0, -h]) for (const z of [d / 2, -d / 2]) D(w, [0, y, z], 0); for (const x of [-w / 2, w / 2]) for (const z of [d / 2]) { const n = 2; for (let i = 0; i < n; i++) P.add('e', new THREE.BoxGeometry(3, h / n * .5, 3), { x, y: -h * (i + .5) / n, z }); } const m = gm[c] = gm[c] || ghostM(c); m.userData.noShadow = m.userData.keep = true; return P.build({ e: m }, false); }
-  function makePlat(p) { const o = makePlat0(p); if (!['mov', 'boa', 'rip', 'speaker'].includes(p.k)) { const m = rimLine(p.w - 10), z = new THREE.Box3().setFromObject(o.on).max.z; m.position.set(0, -2.4, clamp(z - 4, 40, 48)); (o.on || o.g).add(m); } return o; }
+  function makePlat(p) { const o = makePlat0(p); if (!['mov', 'boa', 'rip', 'speaker'].includes(p.k)) { const m = rimLine(p.w - 10), z = new THREE.Box3().setFromObject(o.on).max.z; m.position.set(0, -4, clamp(z - 5, 38, 47)); (o.on || o.g).add(m); } return o; }
   function makePlat0(p) {
     const K = cur.kit, MATS = cur.mats, N = K.neon, w = p.w, own = K.plat && K.plat(p, cur, edges); if (own) { cur.root.add(own.g); return { p, ...own }; }
     const g = new THREE.Group(), on = new THREE.Group(); let off = null, extra = {}; g.add(on); const P = new Pile();
@@ -138,7 +138,7 @@ const Gfx = (() => {
     const groups = w.groups = { B: new THREE.Group(), F: new THREE.Group(), S: new THREE.Group() }; root.add(groups.B, groups.F, groups.S);
     w.decor = clearDecor(L); const X0 = L.x0, X1 = L.x1, CH = 1150, put = (P, k, sh) => groups[k].add(P.build(mt, sh)); let done = 0; const nCh = Math.ceil((X1 - X0) / CH);
     for (let x0 = X0; x0 < X1; x0 += CH) {
-      const B = new Pile(), F = new Pile(), S = new Pile(), x1 = x0 + CH; for (const b of L.solid) kit.terrain(B, F, S, b, x0, x1); for (const d of w.decor) if (d.x >= x0 && d.x < x1) behind(w, B, F, S, (b, f, s) => kit.decorate(f, s, d, w.lamps, b), -42, -210, .85); behind(w, B, F, S, (b, f, s) => kit.near(b, f, s, x0, x1), 0, -90, kit.nearK || .8);
+      const B = new Pile(), F = new Pile(), S = new Pile(), x1 = x0 + CH; for (const b of L.solid) kit.terrain(B, F, S, b, x0, x1); for (const d of w.decor) if (d.x >= x0 && d.x < x1) behind(w, B, F, S, (b, f, s) => kit.decorate(f, s, d, w.lamps, b), -50, -255, .85); behind(w, B, F, S, (b, f, s) => kit.near(b, f, s, x0, x1), 0, -135, kit.nearK || .8);
       put(B, 'B'); put(F, 'F'); put(S, 'S'); await say(.08 + .37 * ++done / nCh);
     }
     for (let x0 = X0 - 1300, i = 0; x0 < X1 + 1000; x0 += 1500, i++) { const B = new Pile(), F = new Pile(), S = new Pile(); kit.far(B, F, S, x0, i); put(B, 'B', false); put(F, 'F', false); put(S, 'S', false); await say(.45 + .25 * (x0 - X0 + 1300) / (X1 - X0 + 2300)); }
