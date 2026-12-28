@@ -90,3 +90,114 @@ const TEX = (() => {
     soft: () => TEX.draw(64, g => { const G = g.createRadialGradient(32, 32, 0, 32, 32, 32); G.addColorStop(0, '#fff'); G.addColorStop(.25, '#ffffff99'); G.addColorStop(1, '#fff0'); g.fillStyle = G; g.fillRect(0, 0, 64, 64); }, false),
   };
 })();
+/* ======================================================================
+   SARTORIA: tutto ciò che serve ai personaggi "scolpiti".
+   Ogni vertice porta colore dipinto (gradienti, occlusione, spigoli consumati), tinta del guardaroba e tipo di materia;
+   un solo shader legge un pacco di rilievi (pelo, ciocche, tela, maglia, cuoio, metallo, sughero, denim). Poche draw call.
+   ====================================================================== */
+const SAR = (() => {
+  const LAY = { fur: 0, hair: 1, cloth: 2, knit: 3, leather: 4, metal: 5, cork: 6, denim: 7, skin: 8 };
+  /* colori: esadecimale -> lineare */
+  const cc = {}, L = h => cc[h] || (cc[h] = (() => { const c = new THREE.Color(h), f = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return [f(c.r), f(c.g), f(c.b)]; })());
+  const mix = (a, b, k) => { k = k < 0 ? 0 : k > 1 ? 1 : k; const r = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; if (a.length > 3) for (let i = 3; i < a.length; i++) r[i] = a[i]; return r; };
+  const ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  /* ---- rilievi ---- */
+  let det = null;
+  function detail() {
+    if (det) return det; const S = 256, N = 9, D = new Uint8Array(S * S * 4 * N), R = new Float32Array(4096); for (let i = 0; i < 4096; i++) R[i] = rnd(i * 1.37 + 3);
+    const vn = (x, y, P, Q) => { const X = Math.floor(x), Y = Math.floor(y); let u = x - X, v = y - Y; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = ((X % P) + P) % P, b = (a + 1) % P, c = ((Y % Q) + Q) % Q, d = (c + 1) % Q, h = (i, j) => R[(i * 57 + j * 131 + P * 7) & 4095]; return (h(a, c) * (1 - u) + h(b, c) * u) * (1 - v) + (h(a, d) * (1 - u) + h(b, d) * u) * v; };
+    const n = (u, v, P, Q = P) => vn(u * P, v * Q, P, Q), fb = (u, v, P) => n(u, v, P) * .5 + n(u, v, P * 2) * .27 + n(u, v, P * 4) * .15 + n(u, v, P * 8) * .08;
+    const cell = (u, v, P) => { const x = u * P, y = v * P, X = Math.floor(x), Y = Math.floor(y); let a = 9, b = 9; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const p = ((X + i) % P + P) % P, q = ((Y + j) % P + P) % P, dx = X + i + R[(p * 57 + q * 131) & 4095] - x, dy = Y + j + R[(p * 91 + q * 37 + 999) & 4095] - y, d = Math.hypot(dx, dy); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return [a, b - a]; };
+    const HF = [
+      (u, v) => { const w = v + .012 * sin(u * TAU * 2 + 1) + .02 * n(u, v, 5); return n(u, w, 7, 56) * .55 + n(u, w, 13, 100) * .3 + n(u, v, 6, 16) * .25; },
+      (u, v) => { const w = v + .015 * sin(u * TAU + v * TAU); return n(u, w, 2, 26) * .6 + n(u, w, 3, 72) * .42; },
+      (u, v) => (.5 + .5 * sin(u * TAU * 34)) * (.5 + .5 * sin(v * TAU * 34)) * .4 + (.5 + .5 * sin((u + v) * TAU * 34)) * .14 + fb(u, v, 5) * .8,
+      (u, v) => { const q = u * 9 % 1, r = Math.min(1, Math.sin(q * Math.PI) * 1.7); return r * .8 + .2 * (.5 + .5 * sin((v * 30 + Math.abs(q - .5) * 1.4) * TAU)) * r + n(u, v, 40) * .1; },
+      (u, v) => { const c = cell(u + n(u, v, 6) * .05, v, 17); return Math.min(1, c[1] * 3.2) * .36 + fb(u, v, 4) * .7 - Math.max(0, .06 - Math.abs(fb(u, v, 3) - .5)) * 4; },
+      (u, v) => { let s = .5 + (n(u, v, 4, 90) - .5) * .12 + (n(v, u, 3, 80) - .5) * .1; for (let i = 0; i < 9; i++) { const a = R[i * 7] * 3, d = Math.abs(((u * Math.round(cos(a) * 3) + v * Math.round(sin(a) * 3) + R[i * 7 + 1]) % 1 + 1) % 1 - .5); if (d < .006 && n(u, v, 5 + i) > .55) s -= .35; } return s + (fb(u, v, 6) - .5) * .5; },
+      (u, v) => { const c = cell(u + n(u, v, 9) * .03, v, 13), d = cell(v, u, 31); let h = Math.min(1, c[1] * 2.4) * .3 + R[(c[0] * 40 | 0) & 63] * .06 + Math.min(1, d[1] * 3) * .16 + fb(u, v, 5) * .5; const p = n(u, v, 11, 22); if (p > .74) h -= (p - .74) * 2.6; return h; },
+      (u, v) => (.5 + .5 * sin((u + v * 1) * TAU * 30)) * .34 + n(u, v, 8, 64) * .24 + fb(u, v, 4) * .6,
+      (u, v) => fb(u, v, 7) * .6 + n(u, v, 60) * .2,
+    ], H = new Float32Array(S * S);
+    HF.forEach((f, k) => { let lo = 9, hi = -9; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const h = f(x / S, y / S); H[y * S + x] = h; if (h < lo) lo = h; if (h > hi) hi = h; } const o = k * S * S * 4, at = (x, y) => H[(y & 255) * S + (x & 255)]; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = o + (y * S + x) * 4; D[i] = clamp(128 + (at(x + 1, y) - at(x - 1, y)) * 300, 0, 255); D[i + 1] = clamp(128 + (at(x, y + 1) - at(x, y - 1)) * 300, 0, 255); D[i + 2] = (at(x, y) - lo) / (hi - lo) * 255; D[i + 3] = 255; } });
+    det = new THREE.DataArrayTexture(D, S, S, N); det.format = THREE.RGBAFormat; det.wrapS = det.wrapT = THREE.RepeatWrapping; det.magFilter = THREE.LinearFilter; det.minFilter = THREE.LinearMipmapLinearFilter; det.generateMipmaps = true; det.anisotropy = 4; det.userData = { keep: true }; det.needsUpdate = true; return det;
+  }
+  /* ---- da campo di distanza a mesh: salta i blocchi vuoti, poi dipinge occlusione e curvatura ---- */
+  function carve(f, a, b, st, col, o = {}) {
+    const nx = Math.ceil((b[0] - a[0]) / st) + 1, ny = Math.ceil((b[1] - a[1]) / st) + 1, nz = Math.ceil((b[2] - a[2]) / st) + 1, D = new Float32Array(nx * ny * nz), nn = nx * ny, B = 4, lim = B * st * .87 * (o.safe || 1.5);
+    for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+      const h = (B - 1) / 2 * st, c = f(a[0] + i * st + h, a[1] + j * st + h, a[2] + k * st + h), sk = Math.abs(c) > lim, K = Math.min(nz, k + B), J = Math.min(ny, j + B), I = Math.min(nx, i + B);
+      for (let r = k; r < K; r++) for (let q = j; q < J; q++) for (let p = i; p < I; p++) D[p + nx * q + nn * r] = sk ? c : f(a[0] + p * st, a[1] + q * st, a[2] + r * st);
+    }
+    const vi = new Int32Array(D.length).fill(-1), P = [], I = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], d = new Float32Array(8);
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const o0 = i + nx * j + nn * k; let m = 0; for (let c = 0; c < 8; c++) { d[c] = D[o0 + (c & 1) + (c >> 1 & 1) * nx + (c >> 2) * nn]; if (d[c] < 0) m |= 1 << c; } if (!m || m === 255) continue;
+      let X = 0, Y = 0, Z = 0, n = 0; for (const [c, e] of E) if ((d[c] < 0) !== (d[e] < 0)) { const t = d[c] / (d[c] - d[e]), ax = c ^ e; X += (c & 1) + (ax === 1 ? t : 0); Y += (c >> 1 & 1) + (ax === 2 ? t : 0); Z += (c >> 2) + (ax === 4 ? t : 0); n++; }
+      vi[o0] = P.length / 3; P.push(a[0] + (i + X / n) * st, a[1] + (j + Y / n) * st, a[2] + (k + Z / n) * st);
+    }
+    const quad = (p, q, r, s, fl) => { if (p < 0 || q < 0 || r < 0 || s < 0) return; fl ? I.push(p, r, q, p, s, r) : I.push(p, q, r, p, r, s); };
+    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = i + nx * j + nn * k, s = D[q] < 0; if (s !== D[q + 1] < 0) quad(vi[q - nx - nn], vi[q - nn], vi[q], vi[q - nx], !s); if (s !== D[q + nx] < 0) quad(vi[q - 1 - nn], vi[q - 1], vi[q], vi[q - nn], !s); if (s !== D[q + nn] < 0) quad(vi[q - 1 - nx], vi[q - nx], vi[q], vi[q - 1], !s); }
+    const n = P.length / 3, N = new Float32Array(n * 3), C = new Float32Array(n * 3), M = new Float32Array(n * 4), W = new Float32Array(n), e = st * .45, oc = o.occ, sc = o.as || 1, ft = oc ? (x, y, z) => Math.min(f(x, y, z), oc(x, y, z)) : f, T = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+    for (let i = 0; i < n; i++) {
+      let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], X = 0, Y = 0, Z = 0, av = 0; for (const t of T) { const v = f(x + t[0] * e, y + t[1] * e, z + t[2] * e); X += t[0] * v; Y += t[1] * v; Z += t[2] * v; av += v; }
+      const l = Math.hypot(X, Y, Z) || 1; X /= l; Y /= l; Z /= l; const g = Math.max(.4, l / (4 * e)), f0 = clamp(f(x, y, z) / g, -st * .5, st * .5); x -= X * f0; y -= Y * f0; z -= Z * f0; P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+      let cv = 0; const w = 1.5 * sc; for (const t of T) cv += f(x + t[0] * w * .58, y + t[1] * w * .58, z + t[2] * w * .58); cv = clamp(cv / 4 / w * 3.2, -1, 1);
+      let q = 0; for (const s of [1.4, 3.4, 7, 12]) { const t = s * sc; q += .29 * Math.max(0, 1 - ft(x + X * t, y + Y * t, z + Z * t) / t); } const ao = 1 - Math.min(.86, q);
+      N[i * 3] = X; N[i * 3 + 1] = Y; N[i * 3 + 2] = Z; const c = col(x, y, z, [X, Y, Z], cv, ao), k = 1 + cv * (cv > 0 ? o.edge || .16 : .34); C[i * 3] = c[0] * ao ** .85 * k; C[i * 3 + 1] = c[1] * ao ** 1.12 * k; C[i * 3 + 2] = c[2] * ao ** 1.1 * k;
+      M[i * 4] = o.lay || 0; M[i * 4 + 1] = c[3] || 0; M[i * 4 + 2] = c[4] === undefined ? o.rough || .85 : c[4]; M[i * 4 + 3] = c[5] === undefined ? o.metal || 0 : c[5]; if (o.wt) W[i] = o.wt(x, y, z);
+    }
+    return { P, N, C, M, W, U: new Float32Array(n * 2), I };
+  }
+  /* ---- ciocca modellata: spina curva, sezione a mandorla con solchi, punta affilata ---- */
+  const c3 = V3(), t3 = V3(), n3v = V3(), b3 = V3();
+  function lock(pts, w, th, out, col, o = {}) {
+    const cu = new THREE.CatmullRomCurve3(pts.map(p => V3(...p))), n = o.n || 10, K = o.k || 10, len = cu.getLength(), P = [], C = [], U = [], M = [], I = [], sd = o.seed || 0, gr = o.gr === undefined ? .13 : o.gr, up = V3(...out).normalize(), sh = o.shape || (t => (.25 + .75 * Math.sin(Math.min(1, t * 2.3) * Math.PI / 2)) * Math.pow(1 - t, .55) * (1.28 - .28 * t)), v0 = rnd(sd) * 3, dk = o.dk || .6;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, q = t < .001 ? .0001 : t; cu.getPoint(t, c3); cu.getTangent(q, t3); if (o.tw) n3v.copy(up).applyAxisAngle(t3, o.tw * t); else n3v.copy(up); n3v.addScaledVector(t3, -n3v.dot(t3)).normalize(); b3.crossVectors(t3, n3v); const s = i === n ? .03 : sh(t);
+      for (let j = 0; j < K; j++) { const A = j / K * TAU, sa = sin(A), ca = cos(A), g = 1 - gr * (.5 + .5 * cos(A * 5 + sd)) * (sa > 0 ? 1 : .4), h = th * s * sa * g * (sa > 0 ? 1 : .6), x = w * s * ca * (1 - .12 * Math.abs(sa)); P.push(c3.x + b3.x * x + n3v.x * h, c3.y + b3.y * x + n3v.y * h, c3.z + b3.z * x + n3v.z * h); const c = col(t, sa, sd), d = (.62 + .38 * ss(-.7, .5, sa)) * (dk + (1 - dk) * ss(0, .32, t)) * (.9 + .2 * g); C.push(c[0] * d, c[1] * d ** 1.2, c[2] * d ** 1.2); M.push(o.lay === undefined ? 11 : o.lay + 10, c[3] || 0, o.rough || .72, o.metal || 0); U.push(t * len / 30 + v0, Math.abs(j / K * 2 - 1) * w / 14 + v0); }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < K; j++) { const a = i * K + j, b = i * K + (j + 1) % K, c = a + K, d = b + K; I.push(a, b, c, b, d, c); }
+    const N = normals(P, I); return { P, N, C: new Float32Array(C), M: new Float32Array(M), W: new Float32Array(P.length / 3).fill(o.w || 0), U: new Float32Array(U), I };
+  }
+  function normals(P, I) { const N = new Float32Array(P.length); for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2], X = y * w - z * v, Y = z * u - x * w, Z = x * v - y * u; for (const k of [a, b, c]) { N[k] += X; N[k + 1] += Y; N[k + 2] += Z; } } for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; } return N; }
+  /* geometrie di three -> stessa stoffa */
+  function prim(g, c, o = {}) { const n = g.attributes.position.count, C = new Float32Array(n * 3), M = new Float32Array(n * 4), q = Array.isArray(c) ? c : L(c); for (let i = 0; i < n; i++) { C.set(q.slice(0, 3), i * 3); M.set([(o.lay || 0) + (o.uv ? 10 : 0), q[3] || 0, o.rough === undefined ? .7 : o.rough, o.metal || 0], i * 4); } return { P: g.attributes.position.array, N: g.attributes.normal.array, C, M, W: new Float32Array(n).fill(o.w || 0), U: g.attributes.uv.array, I: g.index ? g.index.array : [...Array(n).keys()] }; }
+  /* ---- cucitura: unisce i pezzi ---- */
+  class Suit {
+    constructor() { this.p = []; }
+    add(q, o) { if (o) { const M = new THREE.Matrix4().compose(V3(o.x || 0, o.y || 0, o.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), typeof o.s === 'object' ? V3(...o.s) : V3(o.s || 1, o.s || 1, o.s || 1)), R = new THREE.Matrix3().getNormalMatrix(M), v = V3(), P = new Float32Array(q.P.length), N = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { v.set(q.P[i], q.P[i + 1], q.P[i + 2]).applyMatrix4(M); P[i] = v.x; P[i + 1] = v.y; P[i + 2] = v.z; v.set(q.N[i], q.N[i + 1], q.N[i + 2]).applyMatrix3(R).normalize(); N[i] = v.x; N[i + 1] = v.y; N[i + 2] = v.z; } let I = q.I; if (M.determinant() < 0) { I = Array.from(I); for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } } q = { ...q, P, N, I }; } this.p.push(q); return this; }
+    geo() { let n = 0, m = 0; for (const q of this.p) { n += q.P.length / 3; m += q.I.length; } const g = new THREE.BufferGeometry(), I = new Uint32Array(m); for (const [k, a, s] of [['P', 'position', 3], ['N', 'normal', 3], ['C', 'color', 3], ['M', 'aM', 4], ['W', 'aW', 1], ['U', 'uv', 2]]) { const A = new Float32Array(n * s); let o = 0; for (const q of this.p) { A.set(q[k], o); o += q[k].length; } g.setAttribute(a, new THREE.BufferAttribute(A, s)); } let o = 0, b = 0; for (const q of this.p) { for (let i = 0; i < q.I.length; i++) I[o + i] = q.I[i] + b; o += q.I.length; b += q.P.length / 3; } g.setIndex(new THREE.BufferAttribute(I, 1)); this.p = null; return g; }
+  }
+  /* ---- shader ---- */
+  const BEZ = `uniform vec3 uB[4];uniform vec3 uFr;uniform float uLn,uWd;
+void bez(vec3 r,vec3 n,out vec3 p,out vec3 m){float t=clamp(r.y/uLn,0.,1.),h=1.-t;p=uB[0]*h*h*h+uB[1]*3.*h*h*t+uB[2]*3.*h*t*t+uB[3]*t*t*t;vec3 T=normalize((uB[1]-uB[0])*h*h+(uB[2]-uB[1])*2.*h*t+(uB[3]-uB[2])*t*t+vec3(1e-4,1e-4,0.));vec3 X=normalize(uFr-T*dot(uFr,T)),Z=cross(X,T);p+=(X*r.x+Z*r.z)*uWd+T*(r.y-t*uLn);m=X*n.x+T*n.y+Z*n.z;}`;
+  const JAW = 'uniform float uJaw,uSm;attribute float aW;vec3 jawP(vec3 p,float w){float a=-uJaw*w;vec2 c=p.xy-vec2(5.,-6.);return vec3(vec2(5.,-6.)+vec2(c.x*cos(a)-c.y*sin(a),c.x*sin(a)+c.y*cos(a)),p.z);}';
+  const bend = L => ({ uB: { value: [V3(), V3(), V3(), V3()] }, uFr: { value: V3(1, 0, 0) }, uLn: { value: L }, uWd: { value: 1 } });
+  const FR = `uniform highp sampler2DArray uDet;varying vec3 vQ,vN0;varying vec2 vUu,vRM;flat varying float vLay;
+vec4 tx(vec2 p,float l){return texture(uDet,vec3(p,l));}`;
+  const hooks = (s, B, J) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aM;uniform vec3 uPal[6];varying vec3 vQ,vN0;varying vec2 vUu,vRM;flat varying float vLay;${B ? BEZ : ''}${J ? JAW : ''}`)
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb*=uPal[int(aM.y+.5)];vQ=position;vN0=normal;vUu=uv;vLay=aM.x;vRM=aM.zw;');
+    if (B) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 bp,objectNormal;bez(position,normal,bp,objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed=bp;');
+    if (J) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=jawP(position,aW);');
+  };
+  function cloth(o = {}) {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: o.env || .8, side: o.side || THREE.FrontSide }); const pal = o.pal || { value: [V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1), V3(1, 1, 1)] };
+    m.onBeforeCompile = s => {
+      s.uniforms.uDet = { value: detail() }; s.uniforms.uPal = pal; s.uniforms.uFil = pal.fill || { value: .36 }; Object.assign(s.uniforms, o.bend || {}, o.jaw || {}); hooks(s, !!o.bend, !!o.jaw);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FR).replace('#include <color_fragment>', `#include <color_fragment>
+float hv,ly=mod(vLay+.5,10.);ly=floor(ly);vec2 dH;{float sc=ly<.5?.06:ly<1.5?(vLay>9.5?1.:.05):ly<2.5?.1:ly<3.5?.085:ly<4.5?.11:ly<5.5?.035:ly<6.5?.022:ly<7.5?.05:.04;
+float bs=ly<.5?.5:ly<1.5?.8:ly<2.5?.5:ly<3.5?1.8:ly<4.5?.45:ly<5.5?.5:ly<6.5?2.4:ly<7.5?1.:.5;vec3 X=dFdx(vQ),Y=dFdy(vQ);
+if(vLay>9.5){vec4 a=tx(vUu,ly);hv=a.b;vec2 g=(a.rg-.502)*bs*24.;dH=vec2(dot(g,dFdx(vUu)),dot(g,dFdy(vUu)));}
+else{vec3 q=vQ*sc,w=pow(abs(normalize(vN0)),vec3(4.));w/=w.x+w.y+w.z;bool rb=ly>2.5&&ly<3.5;vec4 a=tx(q.xy,ly),b=rb?tx(q.zy,ly):tx(q.yz,ly),c=tx(q.xz,ly);hv=a.b*w.z+b.b*w.x+c.b*w.y;vec2 A=a.rg-.502,Bb=b.rg-.502,Cc=c.rg-.502;if(rb)Bb=Bb.yx;vec3 G=vec3(A.x*w.z+Cc.x*w.y,A.y*w.z+Bb.x*w.x,Bb.y*w.x+Cc.y*w.y)*bs;dH=vec2(dot(G,X),dot(G,Y));}
+float al=ly<.5?.42:ly<1.5?.45:ly<2.5?.4:ly<3.5?.8:ly<4.5?.5:ly<5.5?.7:ly<6.5?1.1:ly<7.5?.75:.25;diffuseColor.rgb*=1.+(hv-.52)*al*1.5;}`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vRM.x+(.5-hv)*(ly>3.5&&ly<5.5?.5:.12),.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(vRM.y,0.);')
+        .replace('#include <normal_fragment_maps>', `{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float de=dot(sx,r1);vec3 g=sign(de)*(dH.x*r1+dH.y*r2);normal=normalize(abs(de)*normal-g);}`);
+      RIMG(s); s.fragmentShader = 'uniform float uFil;\n' + s.fragmentShader; s.fragmentShader = s.fragmentShader.replace('#include <output_fragment>', '{float fz=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.5);outgoingLight+=diffuseColor.rgb*fz*(ly<1.5?.5:ly<3.5?.32:0.)*(ambientLightColor+.15);float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);outgoingLight+=diffuseColor.rgb*nv*uFil+uRimC*pow(1.-nv,2.4)*(.3+diffuseColor.rgb)*smoothstep(-.7,.6,normal.x*.6+normal.y)*1.5;outgoingLight=mix(outgoingLight,diffuseColor.rgb*.6,clamp(-vRM.y,0.,1.));}\n#include <output_fragment>');
+    }; m.customProgramCacheKey = () => 'sar' + !!o.bend + !!o.jaw; m.userData = { pal, keep: o.keep }; return m;
+  }
+  function depth(b) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, b); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + BEZ).replace('#include <begin_vertex>', 'vec3 transformed,bn;bez(position,vec3(0.,1.,0.),transformed,bn);'); }; m.customProgramCacheKey = () => 'sardep'; return m; }
+  /* due ossa -> curva morbida */
+  function limb2(u, a, k, b, fr) { const B = u.uB.value, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mz = (a.z + b.z) / 2, kx = k.x + (k.x - mx) * .3, ky = k.y + (k.y - my) * .3, kz = k.z + (k.z - mz) * .3; B[0].copy(a); B[1].set(lerp(a.x, kx, .86), lerp(a.y, ky, .86), lerp(a.z, kz, .86)); B[2].set(lerp(b.x, kx, .86), lerp(b.y, ky, .86), lerp(b.z, kz, .86)); B[3].copy(b); u.uFr.value.copy(fr); }
+  return { LAY, L, mix, ss, carve, lock, prim, Suit, cloth, bend, depth, limb2, BEZ, detail };
+})();
