@@ -22,30 +22,11 @@ const Film = (() => {
   const glow = (x, y, r, col, a = 1) => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, col); q.addColorStop(1, 'transparent'); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= a; c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); };
   const at = (x, y, s, r, f) => { c.save(); c.translate(x, y); c.rotate(r || 0); c.scale(s, Math.abs(s)); f(); c.restore(); };
 
-  /* una volpe della famiglia; guarda a destra, piedi in 0,0, alta circa 280 */
-  function fox(o) {
-    const w = o.walk || 0, br = still ? 0 : Math.sin(t * 2 + (o.k || 0)) * 1.5, fur = o.fur || '#c9562a', leg = (dx, a) => at(dx, -92, 1, a, () => { fill([[-15, -8], [16, -8], [18, 40], [14, 78], [-17, 78], [-19, 36]], o.jeans); fill([[-18, 92], [-18, 76], [12, 73], [30, 80, 34, 92]], o.shoe); });
-    at(-16, -98 + br, 1, .1 + (still ? 0 : Math.sin(t * 1.6 + (o.k || 0)) * .08), () => { fill([[4, 6], [-60, 30, -96, -14], [-112, -52, -84, -84], [-78, -36, -44, -28], [-14, -22, 8, -20]], fur); fill([[-96, -14], [-112, -52, -84, -84], [-80, -50, -64, -36], [-76, -32], [-74, -16], [-86, -20]], '#f3e3c6'); });
-    leg(-9, Math.sin(w) * .5);
-    at(-4, -168 + br, 1, .35 - Math.sin(w) * .5, () => { fill([[-10, -4], [12, -4], [15, 62], [-9, 64]], o.coat2); fill([[-8, 60], [14, 59], [15, 76, 2, 82], [-9, 78, -8, 60]], '#d98a3a', 2.5); });
-    leg(9, -Math.sin(w) * .5);
-    fill([[-30, -176 + br], [-34, -120, -31, -86], [31, -86], [36, -130, 24, -180 + br], [0, -192 + br]], o.coat);
-    c.globalAlpha *= .35; fill([[-30, -174 + br], [-34, -120, -31, -86], [-10, -86], [-18, -130, -12, -182 + br]], INK, 0); c.globalAlpha /= .35;
-    if (o.scarf) { fill([[-26, -186 + br], [0, -168 + br, 30, -184 + br], [30, -168 + br], [2, -152 + br, -28, -168 + br]], o.scarf); fill([[-20, -170 + br], [-40, -140, -34 + Math.sin(t * 3) * 5, -112], [-20, -112], [-18, -140, -6, -164 + br]], o.scarf); }
-    if (o.hood) fill([[-30, -184 + br], [-6, -200, 26, -186 + br], [30, -168 + br], [0, -156 + br, -30, -166 + br]], o.hood);
-    at(0, -190 + br, 1, (o.tilt || 0) + (o.talk ? Math.sin(t * 7) * .03 : 0), () => {
-      if (o.cuffie) { c.lineWidth = 7; c.strokeStyle = '#2a1a30'; c.beginPath(); c.arc(-2, 12, 25, .3, 2.8); c.stroke(); }
-      fill([[-14, -34], [-30, -104], [6, -48]], '#8e3a20'); fill([[-34, -8], [-40, -36, -18, -52], [6, -62, 28, -44], [40, -30, 50, -22], [88, -10], [90, 0, 78, 6], [40, 18, 18, 18], [2, 34], [-8, 16], [-28, 22], [-26, 6]], fur);
-      fill([[34, -16], [60, -14, 88, -10], [90, 0, 78, 6], [40, 18, 18, 18], [2, 34], [-8, 16], [-28, 22], [-18, 4, 6, 2]], '#f3e3c6', 2);
-      if (o.talk) { const m = 3 + Math.abs(Math.sin(t * 13) + Math.sin(t * 8.3)) * 4; fill([[40, 10], [58, 9, 74, 5], [66, 8 + m, 52, 9 + m]], '#4a1020', 2); } else { c.lineWidth = 3; c.strokeStyle = INK; path([[44, 11], [60, 12, 73, 5]], 0); c.stroke(); }
-      fill([[2, -38], [-4, -112], [30, -44]], fur); fill([[8, -46], [3, -92], [23, -48]], '#e9c9a4', 0); fill([[1, -90], [-4, -112], [9, -84]], INK, 0);
-      fill([[84, -13], [98, -14, 95, -3], [87, 0, 82, -6]], INK, 0);
-      const bl = still ? 0 : (t * .7 + (o.k || 0)) % 3.1 < .09; if (o.shut || bl) { c.lineWidth = 3.5; c.strokeStyle = INK; path([[22, -20], [31, -14, 40, -19]], 0); c.stroke(); } else { fill([[20, -22], [26, -36, 40, -30], [44, -18, 38, -15], [26, -13, 20, -22]], '#fff', 2.5); c.fillStyle = INK; c.beginPath(); c.arc(35, -21 + (o.eye || 0), 4, 0, 7); c.fill(); fill([[18, -24], [26, -40, 43, -29], [30, -29, 18, -24]], '#8e3a20', 2); }
-      c.lineWidth = 5; c.lineCap = 'round'; c.strokeStyle = INK; path([[18, -42 - (o.brow || 0)], [30, -46, 44, -36 + (o.brow || 0) * .6]], 0); c.stroke();
-      if (o.ciuffo) fill(o.ciuffo, o.hair || '#d8602c'); if (o.baffi) fill([[56, 3], [70, -3, 86, 1], [80, 10, 66, 8], [54, 15, 46, 10], [52, 8, 56, 3]], '#c98a52', 2);
-    });
-    at(12, -168 + br, 1, o.arm != null ? o.arm : -.15 + Math.sin(w) * .5, () => { fill([[-12, -4], [12, -6], [15, 58], [-10, 62]], o.coat); fill([[-9, 58], [14, 56], [17, 74, 4, 82], [-9, 78, -9, 58]], '#d98a3a', 2.5); });
-  }
+  /* la famiglia: fotogrammi dei modelli veri (foto.js). Piedi in x,y; u = pixel per unita' del modello */
+  const PIC = {}, pic = src => { let i = PIC[src]; if (!i) { i = PIC[src] = new Image(); i.src = src; } return i; };
+  const volpe = (nome, x, y, u, o = {}) => at(x, y, u, still ? 0 : Math.sin(t * .9 + (o.k || 0)) * (o.w === undefined ? .006 : o.w), () => {
+    const F = FOTO[nome], z = still ? 0 : (t * .7 + (o.k || 0)) % 3.1 < .09, m = o.talk ? Math.abs(Math.sin(t * 13) + Math.sin(t * 8.3)) : 0, P = F[5] || {}, put = q => { const i = pic(q[0]); if (i.complete && i.naturalWidth) c.drawImage(i, q[1], q[2], q[3], q[4]); };
+    if (!o.w) c.scale(1, 1 + (still ? 0 : Math.sin(t * 2 + (o.k || 0)) * .004)); put(F); if (P.b && m > (P.a ? 1.1 : .8)) put(P.b); else if (P.a && m > .4) put(P.a); if (P.z && (z || o.shut)) put(P.z); });
   /* il Silenzio: uno spettro con la corona */
   function silenzio(x, y, s, a) {
     if (a <= 0) return; c.save(); c.globalAlpha *= a; const w = k => still ? 0 : Math.sin(t * 1.3 + k) * 8; at(x, y + w(0), s, -.05, () => {
@@ -57,10 +38,6 @@ const Film = (() => {
       fill([[-66, 22], [0, 46, 72, 12], [58, 82, 4, 84], [-52, 80, -66, 22]], '#fff', 0); c.strokeStyle = '#2a0c50'; c.lineWidth = 4; c.lineJoin = 'round'; path([[-66, 22], [0, 46, 72, 12], [58, 82, 4, 84], [-52, 80, -66, 22]]); c.stroke(); for (let i = -2; i < 4; i++) { path([[i * 20 - 8, 34], [i * 20 - 6, 80]], 0); c.save(); path([[-66, 22], [0, 46, 72, 12], [58, 82, 4, 84], [-52, 80, -66, 22]]); c.clip(); path([[i * 20 - 8, 20], [i * 20 - 5, 90]], 0); c.stroke(); c.restore(); }
     }); c.restore();
   }
-  const MAMMA = { k: 1, coat: '#1f5a4a', coat2: '#153e36', jeans: '#4f6480', shoe: '#e8d9c0', scarf: '#d9982f', ciuffo: [[-20, -42], [-10, -72, 24, -64], [54, -46], [36, -48], [40, -34], [22, -46], [10, -40], [-4, -44], [-26, -18], [-44, 14], [-34, -20]], brow: 1 };
-  const PAPA = { k: 2.2, coat: '#6a4026', coat2: '#4a2c1c', jeans: '#3f4a63', shoe: '#5c3324', cuffie: 1, baffi: 1, ciuffo: [[-12, -48], [-2, -68, 16, -62], [30, -50], [16, -50], [4, -42]], fur: '#bd4c26' };
-  const FIGLIO = { k: .4, coat: '#8e1630', coat2: '#6a1026', hood: '#a01c38', jeans: '#4f6480', shoe: '#c22a34', ciuffo: [[-16, -46], [-8, -76], [6, -64], [22, -80], [28, -62], [52, -58], [38, -46], [46, -36], [24, -44], [8, -40]] };
-
   /* ---- sfondi ---- */
   const cielo = (a, b, d) => { c.fillStyle = grad(0, 0, 0, 900, a, b, d); c.fillRect(-200, -100, 2000, 1100); };
   function pioggia(n, a, x0 = -100, x1 = 1700, y1 = 900) { if (still) return; c.lineWidth = 2; c.strokeStyle = `rgba(190,205,255,${a})`; c.beginPath(); for (let i = 0; i < n; i++) { const s = 900 + R(i) * 500, y = (R(i + 7) * 1000 + t * s) % (y1 + 60) - 40, x = x0 + R(i + 3) * (x1 - x0) - y * .12; c.moveTo(x, y); c.lineTo(x - 4, y + 26); } c.stroke(); }
@@ -85,27 +62,27 @@ const Film = (() => {
       c.lineWidth = 22; c.strokeStyle = '#1a0c28'; c.strokeRect(560, 90, 680, 510); c.lineWidth = 12; c.beginPath(); c.moveTo(900, 90); c.lineTo(900, 600); c.moveTo(560, 330); c.lineTo(1240, 330); c.stroke();
       glow(420, 260, 520, '#ff9a4a', .75); c.fillStyle = '#1a0c28'; c.fillRect(416, -40, 6, 210); fill([[350, 232], [386, 166], [452, 166], [488, 232]], '#d9982f', 4);
       for (let i = 0; i < 4; i++) { c.fillStyle = '#1a0c28'; c.beginPath(); c.arc(96 + i * 66, 240, 24 + i % 2 * 7, 0, 7); c.fill(); c.fillRect(92 + i * 66, 170, 7, 60); }
-      at(620, 792, 1.42, 0, () => fox({ ...MAMMA, talk: t > AT[2] && t < end(2), arm: -.9, eye: 2 })); at(985, 800, -1.55, 0, () => fox({ ...PAPA, talk: t > AT[1] && t < end(1), arm: -.75, eye: 1, tilt: t > AT[2] ? -.05 : .05 }));
+      const b2 = t > AT[2] - .3; volpe(b2 ? 'm1' : 'm0', 600, 905, 4.1, { k: 1, talk: t > AT[2] && t < end(2) }); volpe(b2 ? 'p1' : 'p0', 1010, 915, 4.1, { k: 2.2, talk: t > AT[1] && t < end(1) });
       fill([[250, 700], [1330, 700], [1370, 752], [210, 752]], '#6a3524', 5); fill([[300, 752], [340, 752], [336, 1000], [304, 1000]], '#46221c', 4); fill([[1240, 752], [1280, 752], [1276, 1000], [1244, 1000]], '#46221c', 4); registratore(800, 702, 1.15, 1); c.restore();
     },
     () => { // via, sotto la pioggia; i lampioni si spengono
       const u = t - CH[2], T = CH[3] - CH[2], m = u * 34; cielo('#24408f', '#6f5cc0', '#d888bc'); glow(1250, 190, 360, '#fff0dc', .55); c.fillStyle = '#efe6f4'; c.beginPath(); c.arc(1250, 190, 74, 0, 7); c.fill(); rovine(760, 1.1, '#5a55ac', m * .3, 5); rovine(800, 1.4, '#3a3480', m * .6, 33);
       c.fillStyle = grad(0, 740, 0, 900, '#2a1d58', '#140a2a'); c.fillRect(-100, 748, 1800, 300);
       for (let i = 0; i < 7; i++) { const x = 170 + i * 330 - m, on = 1 - ss(i * T * .15 - .2, i * T * .15 + .1, u); c.fillStyle = INK; c.fillRect(x - 6, 400, 12, 360); fill([[x - 26, 400], [x - 18, 350], [x + 18, 350], [x + 26, 400]], on > .5 ? '#ffd27a' : '#2c2448', 4); if (on > 0) { glow(x, 380, 260, '#ffb04a', on * .9); glow(x, 770, 200, '#ff9a4a', on * .35); } }
-      const X = 660 + u * 26; for (const [o, x, s, k] of [[PAPA, X + 128, 1.06, 0], [MAMMA, X, .96, .9]]) at(x, 800, s, 0, () => fox({ ...o, walk: still ? .6 : u * 6.2 + k, talk: o === PAPA && (t > AT[3] && t < end(3) || t > AT[4] && t < end(4)), arm: o === MAMMA ? -.75 : undefined, tilt: o === PAPA && t > AT[4] ? -.06 : 0 }));
-      fill([[X + 150, 600], [X + 218, 596], [X + 222, 668], [X + 154, 672]], '#a8452c', 4); glow(X + 186, 634, 110, '#ffb04a', .7); const n = still ? 0 : u; for (let i = 0; i < 4; i++) { const q = (n * .45 + i / 4) % 1; c.save(); c.globalAlpha = Math.sin(q * Math.PI); c.fillStyle = '#ffe07a'; c.font = '44px serif'; c.fillText('♪♫'[i % 2], X + 190 - q * 40 + Math.sin(q * 7 + i) * 18, 590 - q * 150); c.restore(); }
+      const X = 660 + u * 26; const passo = k => (Math.floor((still ? .6 : u * 6.2 + k) / 6.2832 * 8) % 8 + 8) % 8; volpe('pw' + passo(0), X + 150, 772, 2.35, { w: 0, talk: t > AT[3] && t < end(3) || t > AT[4] && t < end(4) }); volpe('mw' + passo(.9), X - 30, 772, 2.35, { w: 0 });
+      { const y = 708 + (still ? 0 : Math.sin(u * 12.4) * 3), x = X + 196; c.lineWidth = 6; c.strokeStyle = INK; path([[x - 26, y - 34], [x - 24, y - 56], [x + 24, y - 56], [x + 26, y - 34]], 0); c.stroke(); registratore(x, y, .62, 1); glow(x, y - 20, 110, '#ffb04a', .6); } const n = still ? 0 : u; for (let i = 0; i < 4; i++) { const q = (n * .45 + i / 4) % 1; c.save(); c.globalAlpha = Math.sin(q * Math.PI); c.fillStyle = '#ffe07a'; c.font = '44px serif'; c.fillText('♪♫'[i % 2], X + 200 - q * 40 + Math.sin(q * 7 + i) * 18, 660 - q * 170); c.restore(); }
       const S = -260 + ss(0, T, u) * 720, q = c.createLinearGradient(S - 200, 0, S + 330, 0); q.addColorStop(0, '#04020a'); q.addColorStop(.55, '#04020ae0'); q.addColorStop(1, '#04020a00'); c.fillStyle = q; c.fillRect(-200, -100, S + 560, 1100); c.save(); c.globalAlpha = ss(T * .45, T * .9, u); c.restore(); silenzio(S - 20, 385, 1.1, ss(T * .4, T * .85, u) * .92); c.save(); c.restore(); pioggia(150, .38);
     },
     () => { // si voltano un'ultima volta
       const u = t - CH[3], k = 1 + u * .02; cielo('#2a3f94', '#8a64c0', '#e88cb4'); glow(1080, 300, 800, '#ffb8a0', .55); rovine(860, 1.7, '#4a4498', u * 8, 12); c.save(); c.translate(800, 450); c.scale(k, k); c.translate(-800, -450);
-      const cut = t > CUT - .12 && !still ? Math.sin(t * 90) * 14 : 0; at(1165 + cut, 1130, -2.5, 0, () => fox({ ...PAPA, shut: t > AT[6], tilt: .06, arm: -.2 })); at(465 - cut, 1090, 2.35, 0, () => fox({ ...MAMMA, talk: t > AT[5] && t < end(5) || t > AT[6], tilt: -.04, brow: 5, arm: -.3 })); c.restore(); pioggia(90, .3);
+      const cut = t > CUT - .12 && !still ? Math.sin(t * 90) * 14 : 0; volpe('p2', 1090 + cut, 1240, 7.4, { k: 2.2, shut: t > AT[6] }); volpe('m2', 520 - cut, 1240, 7.4, { k: 1, talk: t > AT[5] && t < end(5) || t > AT[6] }); c.restore(); pioggia(90, .3);
       const d = ss(AT[6], CUT, t); c.fillStyle = `rgba(4,2,10,${d * .45})`; c.fillRect(-200, -100, 2000, 1100); for (const s of [-1, 1]) { const x = s < 0 ? -200 : 1800; c.fillStyle = grad(x, 0, x - s * (200 + d * 720), 0, '#04020a', '#04020a00'); c.fillRect(-200, -100, 2000, 1100); }
     },
     () => { c.fillStyle = '#04020a'; c.fillRect(-200, -100, 2000, 1100); },
     () => { // tre giorni dopo: Ferry, da solo, col registratore fermo
       const u = t - CH[5]; cielo('#141033', '#1d1440', '#2a173e'); c.save(); path([[900, 70], [1260, 70], [1260, 470], [900, 470]]); c.clip(); cielo('#2a3a78', '#4a4488', '#6a5490'); rovine(520, .7, '#1e1a4a', -700, 3); pioggia(40, .4, 860, 1330, 480); c.restore(); c.lineWidth = 18; c.strokeStyle = '#0e0820'; c.strokeRect(900, 70, 360, 400); c.beginPath(); c.moveTo(1080, 70); c.lineTo(1080, 470); c.stroke();
       c.save(); c.globalAlpha = .16; c.fillStyle = '#a8b4ff'; path([[900, 470], [1260, 470], [980, 900], [380, 900]]); c.fill(); c.restore(); c.fillStyle = '#0f0822'; c.fillRect(-200, 800, 2000, 200);
-      const up = ss(3.4, 4.3, u); at(600, 822, 1.7, 0, () => fox({ ...FIGLIO, tilt: .2 - up * .24, eye: 3 - up * 4, brow: up * 3, arm: -.35 - ss(2, 2.6, u) * .5 * (1 - up) })); fill([[770, 700], [1060, 700], [1076, 730], [754, 730]], '#4a2620', 4); fill([[800, 730], [826, 730], [822, 830], [804, 830]], '#331a18', 3); fill([[1006, 730], [1032, 730], [1028, 830], [1010, 830]], '#331a18', 3); registratore(910, 702, 1.1, 0);
+      const up = ss(3.4, 4.3, u); const ds = (n, a) => { if (a > 0) { c.save(); c.globalAlpha *= a; volpe(n, 690, 802, 4.5, { k: .4 }); c.restore(); } }; const f = up > .5 ? 'f2' : u > 2 && u < 3 ? 'f1' : 'f0'; ds(f, 1); fill([[770, 700], [1060, 700], [1076, 730], [754, 730]], '#4a2620', 4); fill([[800, 730], [826, 730], [822, 830], [804, 830]], '#331a18', 3); fill([[1006, 730], [1032, 730], [1028, 830], [1010, 830]], '#331a18', 3); registratore(910, 702, 1.1, 0);
       c.save(); c.globalAlpha = ss(.3, 1, u) * (1 - ss(2.6, 3.3, u)); c.fillStyle = '#f3e3c6'; c.font = '54px Shrikhand,serif'; c.textAlign = 'left'; c.fillText('Tre giorni dopo', 150, 250); c.restore();
     },
   ];
@@ -136,7 +113,7 @@ const Film = (() => {
   const vis = () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); };
   function stop() { if (!run) return; run = false; cancelAnimationFrame(raf); removeEventListener('keydown', key, true); removeEventListener('resize', size); document.removeEventListener('visibilitychange', vis); if (g) { g.gain.setTargetAtTime(0, ac.currentTime, .03); const s = src; setTimeout(() => s.forEach(n => { try { n.stop(); } catch (e) { } }), 200); } src = []; g = null; box.hidden = true; const f = done; done = null; f && f(); }
   function play(cb, calm) {
-    if (run) return; box = document.getElementById('film'); cv = box.firstElementChild; sub = document.getElementById('filmT'); who = sub.firstElementChild; c = cv.getContext('2d'); sub.dataset.l = -1; sub.lastChild.textContent = who.textContent = ''; done = cb; still = !!calm; run = true; t = 0; lastMs = performance.now(); ac = null; size(); box.hidden = false; document.getElementById('filmX').onclick = stop; document.getElementById('filmX').focus({ preventScroll: true });
+    if (run) return; box = document.getElementById('film'); cv = box.firstElementChild; sub = document.getElementById('filmT'); who = sub.firstElementChild; c = cv.getContext('2d'); sub.dataset.l = -1; sub.lastChild.textContent = who.textContent = ''; done = cb; still = !!calm; run = true; t = 0; for (const k in FOTO) { pic(FOTO[k][0]); for (const q in FOTO[k][5] || {}) pic(FOTO[k][5][q][0]); } lastMs = performance.now(); ac = null; size(); box.hidden = false; document.getElementById('filmX').onclick = stop; document.getElementById('filmX').focus({ preventScroll: true });
     addEventListener('keydown', key, true); addEventListener('resize', size); document.addEventListener('visibilitychange', vis); audio(); if (!window.NOLOOP) raf = requestAnimationFrame(loop);
   }
   return { play, stop, get on() { return run; }, get len() { return CH[6]; }, CH, AT, seek(x) { t = x; draw(); } };

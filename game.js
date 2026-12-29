@@ -50,13 +50,13 @@ function start(cont) {
 const SCR = ['title', 'pause', 'book', 'map', 'done'];
 function show(id) { for (const s of SCR) $(s).hidden = s !== id; const pl = !id; $('corner').hidden = !pl; $('touch').hidden = !(pl && touch); if (id) $('dlg').hidden = true; }
 let lines = [], after = null, typed = 0;
-function say(id, cb) { const K = LEVEL.talk || TALK; if (id === 'end' && ORDER.every(w => w === ID || (load(w) || {}).end)) id = 'tutti'; lines = (id === 'tutti' ? [...K.end, ...FINALE] : K[id]).slice(); after = cb; state = 'talk'; p.vx = 0; for (const k in key) key[k] = 0; $('touch').hidden = true; nextLine(); }
+function say(id, cb) { const K = LEVEL.talk || TALK; if (id === 'end' && ORDER.every(w => w === ID || (load(w) || {}).end)) id = 'tutti'; fam = id === 'tutti' ? { e: 0, k: 0 } : null; if (fam) p.dir = 1; lines = (id === 'tutti' ? [...K.end, ...FINALE] : K[id]).slice(); after = cb; state = 'talk'; p.vx = 0; for (const k in key) key[k] = 0; $('touch').hidden = true; nextLine(); }
 function nextLine() {
   if (typed < curTxt.length) { typed = curTxt.length; $('dTxt').textContent = curTxt; return; }
-  const l = lines.shift(); if (!l) { $('dlg').hidden = true; curTxt = ''; typed = 0; state = 'play'; $('touch').hidden = !touch; const f = after; after = null; f && f(); return; }
+  const l = lines.shift(); if (fam && l) { const i = FINALE.indexOf(l); if (i > 0) fam.on = 1; if (i > 3) fam.abb = 1; fam.parla = l[0]; } if (!l) { fam = null; $('dlg').hidden = true; curTxt = ''; typed = 0; state = 'play'; $('touch').hidden = !touch; const f = after; after = null; f && f(); return; }
   curTxt = l[1]; typed = 0; $('dWho').textContent = l[0]; $('dTxt').textContent = ''; $('dlg').hidden = false; $('dNext').focus({ preventScroll: true });
 }
-let curTxt = '';
+let curTxt = '', fam = null; // finale: i genitori (e: arrivo, k: abbraccio)
 $('dNext').onclick = nextLine;
 const film = cb => { Snd.init(); Snd.S.mode = 'none'; state = 'film'; show('film'); Film.play(cb, calm()); };
 /* le tre voci del titolo: le chiama menu.js */
@@ -363,7 +363,9 @@ const SONGLOOK = ['funk', 'dub', 'punk', 'jazz', 'funk'];
 function scene(dt) {
   const beatN = beat(), z = zoom, w = W / z, h = H / z, sh = calm() ? 0 : shake * .7, idle = p.ground && Math.abs(p.vx) < 20;
   let wp = null; if (wipe) { const k = Math.min(1, wipe.t / (wipe.slow ? 2.1 : .55)); wp = { x: wipe.x, y: wipe.y, to: wipe.to, blk: wipe.blk, k: wipe.slow ? k ** 2.4 + .06 * k : k * k * (3 - 2 * k) }; }
-  Gfx.render({ T, F, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: cam.x + (p.x - cam.x) * (1 - 1 / z) + (Math.random() - .5) * sh, y: cam.y + (p.y - 60 - cam.y) * (1 - 1 / z) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
+  if (fam) { if (fam.on) { if (!fam.e) burst(p.x, p.y - 80, 40, HOT, 560); fam.e = Math.min(1, fam.e + dt / .45); } if (fam.abb) fam.k = Math.min(1, fam.k + dt / .8); if (fam.on) { const d = $('dlg').getBoundingClientRect(); if (d.top > 0) fam.f = lerp(fam.f || .7, clamp((d.top - 44) / innerHeight, .3, .8), 1 - Math.exp(-dt * 5)); fam.m = Math.min(1, (fam.m || 0) + dt / .7); } }
+  const fm = fam && fam.m ? fam.m * fam.m * (3 - 2 * fam.m) : 0;
+  Gfx.render({ T, F, fam, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: lerp(cam.x + (p.x - cam.x) * (1 - 1 / z), p.x - w / 2, fm) + (Math.random() - .5) * sh, y: lerp(cam.y + (p.y - 60 - cam.y) * (1 - 1 / z), p.y + 8 - h * (fam && fam.f || .7), fm) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
     fo: { act, lead: state === 'done' || S.won ? 1 : 0, talk: state === 'talk', front: p.front, t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk' && act.idle % 16 < 9), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
   for (const q of pops) { g.globalAlpha = Math.min(1, q.t * 3); g.font = '27px Shrikhand,serif'; const l = g.measureText(q.s).width / 2 + 10; type(q.s, clamp(q.x - cam.x, l, Math.max(l, W - l)), q.y - cam.y - (1.1 - q.t) * 46, 27, q.c); } g.globalAlpha = 1;
 }
@@ -402,7 +404,7 @@ function frame(now) {
   // telecamera
   let tx = p.x - W * .42 + p.dir * W * .07; if (boss || S.won || song) tx = clamp(p.x - W / 2, LEVEL.arena.a - 40, Math.max(LEVEL.arena.a - 40, LEVEL.arena.b + 40 - W)); if (song) tx = p.x - W / 2; tx = Math.max(-300, tx);
   cam.x += (tx - cam.x) * (1 - Math.exp(-dt * 5)); cam.y += (camY() - cam.y) * (1 - Math.exp(-dt * 6));
-  zoom += ((state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : W > 900 ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book' && state !== 'done') { hud(); if (card > 0) { card -= dt * (LEVEL.boss ? 2 : 1); /* col boss il titolo sparisce prima: copriva l'avviso d'attacco */ g.globalAlpha = clamp(Math.min(card * 1.6, (3.4 - card) * 3), 0, 1); type(LEVEL.boss ? 'Boss' : `Livello ${LEVEL.n}`, W / 2, H * .2, 24, '#ffc21f'); type(LEVEL.name, W / 2, H * .2 + 44, 52, '#fff1cf'); g.globalAlpha = 1; } }
+  zoom += ((fam && fam.on ? Math.min(2.1, W / 330) : state === 'talk' || freeze > 0 ? 1.32 : song ? 1.12 : W > 900 ? 1.12 : 1) - zoom) * (1 - Math.exp(-dt * 4)); hints(); scene(dt); if (song) songDraw(); else if (state !== 'book' && state !== 'done') { hud(); if (card > 0) { card -= dt * (LEVEL.boss ? 2 : 1); /* col boss il titolo sparisce prima: copriva l'avviso d'attacco */ g.globalAlpha = clamp(Math.min(card * 1.6, (3.4 - card) * 3), 0, 1); type(LEVEL.boss ? 'Boss' : `Livello ${LEVEL.n}`, W / 2, H * .2, 24, '#ffc21f'); type(LEVEL.name, W / 2, H * .2 + 44, 52, '#fff1cf'); g.globalAlpha = 1; } }
 }
 window.ferry = { act, tick(ms) { frame(last + ms); }, p, key, press, release, get S() { return S; }, get state() { return state; }, get F() { return F; }, get boss() { return boss; }, get quiet() { return quiet; }, get shocks() { return shocks; }, get foes() { return foes; }, start, enter, nuova, continua, titolo: title, mondi: map, filmato: cb => film(cb || title), mech, get ID() { return ID; }, get ready() { return ready; }, warp(x, y) { p.x = x; p.y = y; p.vx = p.vy = 0; cam.x = x - W * .4; }, sim(n) { for (let i = 0; i < n && state === 'play'; i++) { step(1 / 120); if (wipe) wipe.t += 1 / 120; } } };
 g.canvas.style.pointerEvents = 'none';
