@@ -206,7 +206,7 @@ function living(dt, was, vy0) {
   a.edge = p.ground && v < 20 ? (under(p.x) ? 0 : under(p.x - 16) ? 1 : under(p.x + 16) ? -1 : 0) : 0; // lato del vuoto
   const n = S.notes.length + S.verses.length * 100; if (n > a.n && a.n) a.joy = n - a.n >= 100 ? 1.4 : .35; a.n = n;
   let best = 420, t = null; const see = (x, y, w) => { const d = Math.hypot(x - p.x, y - p.y + 50) * w; if (d < best) { best = d; t = { x: x - p.x, y: y - p.y + 50 }; } };
-  if (boss && !boss.dead) t = { x: boss.x - p.x, y: boss.y - 130 - p.y + 50 }; else { for (const f of foes) if (!f.dead) see(f.x, f.y - 50, .7); for (const q of LEVEL.pages) if (!S.verses.includes(q.v)) see(q.x, q.y, .6); }
+  if (boss && !boss.dead) t = { x: boss.x - p.x, y: boss.y - 130 - p.y + 50 }; else { for (const f of foes) if (!f.dead) see(f.x, f.y - 50, .7); LEVEL.notes.forEach((q, i) => { if (!S.notes.includes(i)) see(q.x, q.y, 1.6); }); for (const q of LEVEL.pages) if (!S.verses.includes(q.v)) see(q.x, q.y, .6); }
   a.look = t; if (foes.some(f => !f.dead && Math.abs(f.x - p.x) < 130 && Math.abs(f.y - p.y) < 90)) a.scare = .3;
   a.tired = p.hp <= 1 ? 1 : 0;
 }
@@ -372,7 +372,7 @@ function scene(dt) {
   let wp = null; if (wipe) { const k = Math.min(1, wipe.t / (wipe.slow ? 2.1 : .55)); wp = { x: wipe.x, y: wipe.y, to: wipe.to, blk: wipe.blk, k: wipe.slow ? k ** 2.4 + .06 * k : k * k * (3 - 2 * k) }; }
   if (fam) { if (fam.on) { if (!fam.e) burst(p.x, p.y - 80, 40, HOT, 560); fam.e = Math.min(1, fam.e + dt / .45); } if (fam.abb) fam.k = Math.min(1, fam.k + dt / .8); if (fam.on) { const d = $('dlg').getBoundingClientRect(); if (d.top > 0) fam.f = lerp(fam.f || .7, clamp((d.top - 44) / innerHeight, .3, .8), 1 - Math.exp(-dt * 5)); fam.m = Math.min(1, (fam.m || 0) + dt / .7); } }
   const fm = fam && fam.m ? fam.m * fam.m * (3 - 2 * fam.m) : 0;
-  { const v = calm() || quiet || !F ? 0 : song ? 1 : groove >= 75 ? .85 : groove >= 50 ? .25 : 0; sogno += (v - sogno) * (1 - Math.exp(-dt / (v > sogno ? 1.6 : .7))); }
+  { const v = calm() || quiet || fam || !F ? 0 : song ? 1 : groove >= 75 ? .85 : groove >= 50 ? .25 : 0; sogno += (v - sogno) * (1 - Math.exp(-dt / (v > sogno ? 1.6 : .7))); }
   Gfx.render({ T, F, sogno, fam, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: lerp(cam.x + (p.x - cam.x) * (1 - 1 / z), p.x - w / 2, fm) + (Math.random() - .5) * sh, y: lerp(cam.y + (p.y - 60 - cam.y) * (1 - 1 / z), p.y + 8 - h * (fam && fam.f || .7), fm) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
     fo: { act, lead: state === 'done' || S.won ? 1 : 0, talk: state === 'talk', front: p.front, t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk' && act.idle % 16 < 9), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
   for (const q of pops) { g.globalAlpha = Math.min(1, q.t * 3); g.font = '27px Shrikhand,serif'; const l = g.measureText(q.s).width / 2 + 10; type(q.s, clamp(q.x - cam.x, l, Math.max(l, W - l)), q.y - cam.y - (1.1 - q.t) * 46, 27, q.c); } g.globalAlpha = 1;
