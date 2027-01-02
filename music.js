@@ -110,9 +110,18 @@ const TUNES = (() => {
     so(a) { // soprano: portamento dalla nota prima, vibrato che si apre, squillo a 3 kHz
       const [v, m, l, d] = A(a), L = +l, f = hz(+m), o = { vib: .62, vr: 5.7, vt: L > .5 ? .22 : .5, sc: +d ? -d : -.5, st: +d ? .045 : .03 }, x = vc(buf(L), 'glot', f, o); add(x, nz(L), .025); return norm(env(fl(bocca(x, v, f, { body: .42, sing: 1.5 }), 7000, .7), +d ? .02 : .045, 9, 1, .07), .7); },
 
-    /* la voce di Ferry nei vari mondi: d dub, p punk, j jazz, t techno, o opera */
+    /* RAP */
+    scr(k) { // puntina avanti e indietro su una voce: il disco accelera, si ferma, torna
+      const q = +k, L = [.2, .24, .34, .46][q], f0 = [210, 175, 190, 160][q], giri = [1, 1, 2, 3][q]; let p = 0; const T = tab('glot', 200), x = fill(L, t => { const u = t / L, v = Math.abs(sin(Math.PI * u * giri)), d = .25 + 2.3 * v; p += f0 * d * 2048 / SR; while (p >= 2048) p -= 2048; return (T[p | 0] + .55 * R() * v) * v ** .6; });
+      return norm(dist(fl(x, t => 700 + 2600 * Math.abs(sin(Math.PI * t / L * giri)), 1.5, 'bp'), 1.8), .7); },
+    bb(k) { // batteria da campionatore: cassa piena e rullante polveroso, poca risoluzione
+      const ks = k === 'k', x = ks ? make.kick() : make.snare(), y = buf(ks ? .36 : .26); for (let i = 0; i < y.length; i++) { const j = i - i % 2, v = x[j] || 0; y[i] = Math.round(v * 90) / 90; } if (!ks) add(y, dec(fl(nz(.24), 1900, .9, 'bp'), 15), .5); return norm(fl(dist(y, 1.6), ks ? 3600 : 7200, .7), .95); },
+    pc(a) { // accordo di piano tagliato da un vecchio vinile: un filo stonato, chiuso in alto
+      const [ms, l] = A(a), L = +l, x = buf(L); for (const m of N(ms)) { const f = hz(m) * .994, P = []; for (let h = 1; h < 15; h++) P.push([f * h * (1 + 1e-4 * h * h), exp(-h * .32) * (.4 + Math.abs(sin(h * .5))), 1.4 + h * .35], [f * h * 1.002, .4 * exp(-h * .4), 1 + h * .3]); add(x, modes(L, P), .5); } add(x, nz(L), .012); return norm(env(fl(dist(x, .5), 2500, .7), .002, 2, 1, Math.min(.06, L * .3)), .6); },
+
+    /* la voce di Ferry nei vari mondi: r rap, d dub, p punk, j jazz, t techno, o opera */
     vx(a) {
-      const [st, v, m, l, c] = A(a), L = +l, f = hz(+m), x = buf(L), K = { d: [.2, 5, .06], p: [.05, 6, .05], j: [.22, 5, .1], t: [0, 5, .04], o: [.55, 5.6, .035] }[st], o = { vib: K[0], vr: K[1], vt: st === 'j' ? .3 : .18, sc: { d: -.8, p: -1.8, j: -1, t: 0, o: -.4 }[st], st: .035, cade: st === 'p' ? .6 : 0 };
+      const [st, v, m, l, c] = A(a), L = +l, f = hz(+m), x = buf(L), K = { d: [.2, 5, .06], p: [.05, 6, .05], j: [.22, 5, .1], t: [0, 5, .04], o: [.55, 5.6, .035], r: [.05, 5, .08] }[st], o = { vib: K[0], vr: K[1], vt: st === 'j' ? .3 : .18, sc: { d: -.8, p: -1.8, j: -1, t: 0, o: -.4, r: -1.4 }[st], st: .035, cade: st === 'p' ? .6 : 0 };
       vc(x, 'glot', f, o); vc(x, st === 't' ? 'saw' : 'glot', st === 't' ? f / 2 : f * 1.004, { ...o, g: .55 }); if (st === 't') vc(x, 'saw', f * 1.498, { g: .3 }); if (st === 'p') vc(x, 'glot', f * .993, { ...o, g: .7, at: .012 }); add(x, nz(L), K[2]);
       let y = bocca(x, v, f, { open: st !== 't', body: st === 'o' ? .35 : .25, sing: st === 'o' ? 1.7 : st === 'p' ? 1.4 : 1 }); if (st === 'p') y = dist(y, 2.4); if (st === 't') for (let i = 0; i < y.length; i++) y[i] *= .85 + .15 * Math.sign(sin(TP * 63 * i / SR));
       const nas = c && 'mnlrvbdg'.includes(c); env(y, nas ? .05 : c ? .03 : .018, .5, .82, .055); if (nas) add(y, env(fl(x, 280, 2), .008, .03, 0, .02), .5);
@@ -356,6 +365,36 @@ const TUNES = (() => {
         if (z === 'A' && b % 4 === 3 && (s === 8 || s === 10 || s === 11 || s === 12)) E(`ot:${C[3]}/${s === 12 ? .4 : .14}`, .5, 'horn'); if (z === 'A' && b16 > 7 && s % 8 === 0 && b % 4 !== 3) E(`ch:a/${C[3]}/.4`, .4, 'lead'); if (z === 'R' && tr > 1 && s % 8 === 0) E(`ot:${C[3]}/.28`, .4 * cre, 'horn'); if (z === 'R' && tr > 1 && s === 0) E(`ch:${b16 % 2 ? 'o' : 'a'}/${C[3]}/2.3`, .45 * cre, 'lead');
         if (z === 'T' || z === 'X') { if (CB[s]) E(`ot:${C[3]}/${s === 10 ? .55 : .2}`, .55 * cre, 'horn'); if (s === 0) E(`ch:${b % 2 ? 'o' : 'a'}/${C[3]}/${z === 'X' ? 1 : 1.8}`, .5, 'lead'); } if (z === 'F' && s === 0) { E(`ot:${C[2]}/1.8`, .4, 'horn'); E(`vs:${C[2]}/2.3`, .34, 'pad'); }
         if (z === 'X') { const n = at(MX, k); if (n) { E(`sx:${n[0]},${n[0] - 12}/${dur(n[1] * .14)}`, .8, 'keys'); if (n[1] > 1) E(`so:a/${n[0] + (n[0] < 73 ? 12 : 0)}/.2/0`, .4, 'vox'); } } if (z === 'V' && b % 2 && s === 12) E(`ot:${C[3]}/.4`, .3, 'horn');
+      },
+    };
+  })();
+  /* ================= RAP ================= 92 bpm, Re minore.
+     Un pianoforte tagliato dal vinile, batteria zoppicante, basso rotondo; nel ritornello una tromba e il disco che risponde. */
+  T.rap = (() => {
+    const K = { D: [38, '62,65,69,76', [62, 65, 69]], B: [34, '62,65,70,74', [58, 62, 65]], A: [33, '61,64,67,70', [57, 61, 64]], G: [31, '62,65,70,77', [58, 62, 67]], C: [36, '62,64,67,70', [60, 64, 67]], F: [29, '60,64,65,69', [57, 60, 65]], E: [40, '62,67,70,73', [58, 61, 67]] };
+    const PA = [...'DDBADDGA'], PC = [...'GCFBGEAD'], SEZ = 'iaabcabdcc'; // una lettera ogni 4 battute
+    const CH = [pat('x..x..x...x.....'), pat('x..x.....x..x.x.')], KK = [pat('x.....x...x.....'), pat('x..x......x..x..')], BS = [pat('x..x..x...x...x.'), pat('x..x....x.x..x..')];
+    const TR = seq('74/3 77/3 79/2 77/2 74/4 r/2 | 76/3 74/3 72/6 r/4 | 69/3 72/3 76/2 74/2 72/4 r/2 | 74/3 70/3 65/6 r/4 | 74/3 77/3 82/2 81/2 79/4 r/2 | 79/3 76/3 73/6 r/4 | 76/2 73/2 70/2 69/2 73/4 76/2 r/2 | 74/10 r/6');
+    return {
+      bpm: 92, vb: 8, len: 40, fx: [62, 65, 67, 69, 72, 74, 77, 79, 81, 84, 86], lay: ['', 'Entrano gli archi', 'Entra la tromba', 'Il disco risponde'], sfx: { slap: [['scr:0', 'scr:1', 'scr:2'], ['clap', 'scr:3']], page: [62, 65, 69, 72, 76, 81].map(m => `pn:${m}/0`), cp: 'pc:62,65,69,76/.8' }, festa: 16, voce: 'r',
+      mix: { g: 1.1, drum: 1, bass: .72, keys: 1.7, gtr: 1.25, horn: 1.25, lead: 1.3, pad: 1.5, vox: .95, pan: { keys: -.12, gtr: .4, horn: -.25, lead: .2 }, send: { horn: .14, lead: .2 }, eco: [3, .3, 2200], duck: ['bb:k', .7, .2] },
+      sc: [[62, 62, 65, 62, 62, 60, 62, 65, 62, 62, 60, 57, 60, 62], [62, 62, 65, 67, 65, 62, 60, 62, 65, 62, 60, 62, 57, 57], [65, 65, 67, 65, 62, 65, 67, 69, 67, 65, 62, 60, 62, 65], [69, 69, 67, 65, 67, 65, 62, 65, 62, 60, 62, 65, 60, 62]],
+      conta(k, s, E) { if (s % 4 === 0) E('stk', .6, 'drum'); if (k > -9 && s % 8 === 4) E('bb:s', .6, 'drum'); if (k === -4) E('scr:3', .6, 'drum'); },
+      score(k, S, E) {
+        const song = S.song != null, coda = song && k >= 128, boss = S.boss && !song, s = k & 15, bar = k >> 4, L = S.level, z = boss ? 'x' : coda ? 'c' : song ? 'v' : SEZ[(bar >> 2) % 10], b = bar % 8, sw = s % 2 ? .028 : 0, lim = z === 'd', rit = z === 'c';
+        const C = K[boss ? 'DEDA'[bar % 4] : rit ? PC[b] : PA[b]], ult = b === 7 && s > 11;
+        // batteria: la cassa spinge, il rullante arriva un filo tardi
+        if (z !== 'i' && !(lim && b < 4)) { if (!ult && KK[bar % 2][s]) E('bb:k', s ? .84 : 1, 'drum', sw); if (s % 8 === 4) E('bb:s', .86, 'drum', .008); if (boss && s === 15) E('bb:s', .5, 'drum', sw); if (s === 7 || s === 9 && bar % 2) E('ghost', .32, 'drum', sw); if (ult) E(s % 2 ? 'ghost' : 'bb:s', .4 + (s - 12) * .1, 'drum', sw); }
+        if (!lim && (s % 2 === 0 || s === 11 && bar % 2)) E(s === 14 && bar % 4 === 3 ? 'hat:o' : 'hat:c', z === 'i' ? .22 : s % 4 ? .3 : .42, 'drum', sw); if (s === 0 && b === 0 && z !== 'i') E('crash', rit ? .34 : .18, 'drum');
+        // basso
+        if (z !== 'i' && BS[bar % 2][s]) { const q = s > 12 ? 7 : s === 6 || s === 8 ? 12 : 0, m = C[0] + (C[0] + q > 48 ? 0 : q); E(`dbs:${m}/${s === 0 ? .55 : .28}`, s ? .74 : .92, 'bass', sw); }
+        // piano tagliato
+        if (CH[bar % 2][s] && !(lim && s > 6) && !(song && !coda && s > 8)) E(`pc:${C[1]}/${s === 0 ? .55 : .24}`, s ? .5 : .62, 'keys', sw); if (z === 'i' && s === 0 && b % 4 === 0) E('scr:3', .25, 'echo');
+        // archi: tappeto e risposta
+        if (s === 0 && (rit || z === 'b' || lim || boss)) E(`vs:${C[2].join(',')}/2.3`, lim ? .4 : .28, 'pad'); if (!'i'.includes(z) && !lim && (s === 10 || s === 13) && b % 2) E(`sx:${C[2].map(m => m + 12).join(',')}/.14`, .5, 'gtr', sw);
+        // tromba e disco
+        const t = (rit || z === 'b' && b > 3) && at(TR, k); if (t && !(z === 'b' && L < 2)) E(`tp:${t[0]}/${dur(t[1] * .15)}`, rit ? .62 : .4, L > 1 || coda ? 'horn' : 'pad', sw); if (rit && b % 2 && (s === 10 || s === 12 || s === 14)) E('scr:' + (s - 10) / 2, .5, 'lead', sw); if (z === 'a' && b % 4 === 3 && s === 12) E('scr:2', .42, 'lead');
+        if (boss && s % 8 === 0) E(`ot:${C[2].map(m => m - 12).join(',')}/.28`, .5, 'horn'); if (!song && !boss && rit && s % 8 === 4) E('gv:e/62/.14', .28, 'horn');
       },
     };
   })();

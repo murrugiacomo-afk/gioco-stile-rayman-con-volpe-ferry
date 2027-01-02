@@ -93,6 +93,7 @@ const Snd = (() => {
         tamburo() { if (a >= 100) { hit('kick', 1, sfx, t); hit('crash', a >= 200 ? .9 : .3, sfx, t); return; } const [k, v] = ({ // ogni mondo ha i suoi pezzi di batteria
           dub: [['hat:c', 1.5], ['tb:h', 1], ['ghost', 1.4], ['tb:l', 1], ['kick', 1.1], ['hat:o', 1.2], ['tb:h', 1], ['snare', 1]], punk: [['kick', 1.1], ['snare', 1], ['kick', 1.1], ['kick', 1.1], ['snare', 1], ['hat:o', 1.3], ['snare', 1], ['crash', .7]],
           jazz: [['hat:r', 1.4], ['br:s', 1.3], ['hat:r', 1.3], ['ghost', 1.4], ['hat:r', 1.4], ['br:s', 1.3], ['kick', 1], ['hat:o', 1.1]], techno: [['kick', 1.1], ['hat:o', 1.2], ['clap', 1], ['hat:c', 1.5], ['kick', 1.1], ['zap:0', .8], ['clap', 1], ['hat:o', 1.2]],
+          rap: [['bb:k', 1.1], ['hat:c', 1.5], ['bb:s', 1], ['scr:2', .8], ['bb:k', 1.1], ['bb:k', 1], ['bb:s', 1], ['scr:3', .8]],
           opera: [['tm:43', 1], ['snare', .9], ['tm:43', 1], ['ghost', 1.4], ['tm:43', 1], ['snare', .9], ['kick', 1.1], ['crash', .6]] }[qui] || [['hat:c', 1.5], ['hat:c', 1.3], ['snare', 1], ['hat:o', 1.2], ['kick', 1.1], ['hat:c', 1.4], ['snare', 1], ['conga:l', 1.1]])[a % 8]; hit(k, v, sfx, t); },
         note() { const m = P[a % P.length]; osc('sine', hz(m), t, .32, .26); osc('sine', hz(m) * 2.76, t, .13, .1); osc('sine', hz(m + 7), t + .05, .3, .12); },
         page() { if (FX.page) return ar(FX.page, .55, .07); [64, 67, 71, 74, 78, 83].forEach((m, i) => hit('ep:' + m, .5, sfx, t + i * .06)); },

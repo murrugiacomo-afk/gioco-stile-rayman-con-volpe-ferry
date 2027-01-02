@@ -26,11 +26,11 @@ const p = { x: 60, y: 600, vx: 0, vy: 0, dir: 1, w: 34, h: 76, hp: 4, ground: tr
 const key = {}, beat = () => Snd.beat(), pulse = () => quiet ? quiet.k : calm() ? .3 : Math.max(0, 1 - (beat() / LEVEL.pb % 1) * 2.4);
 const onBeat = () => { if (quiet) return quiet.k > .6; const b = beat() / LEVEL.pb % 1; return b < .24 || b > .78; };
 // regole speciali di ogni mondo: echi, carta, accordi, loop, acuto
-const mech = { ghosts: [], v: 0, on: [0, 0, 0, 0], rec: [0, 0, 0, 0], bar: 0, hold: 0 };
+const mech = { ghosts: [], v: 0, on: [0, 0, 0, 0], rec: [0, 0, 0, 0], bar: 0, hold: 0, giro: 0, ga: 0 };
 let echo = null, breath = 0;
 
 function spawnWorld() {
-  mech.ghosts = []; mech.v = mech.hold = 0; echo = null; breath = 0; mech.rec = [0, 1, 2, 3].map(i => +(LEVEL.pads || []).some(q => q.i === i && S.cp >= 0 && q.x < LEVEL.cps[S.cp].x)); for (const w of LEVEL.walls || []) w.br = 0; for (const q of LEVEL.bells || []) { q.t = 9; q.ok = 0; } for (const q of LEVEL.plat) { q.rip = 0; q.rt = 0; if (q.k === 'boa' || q.k === 'lift') q.y = q.y0; }
+  mech.ghosts = []; mech.v = mech.hold = mech.giro = mech.ga = 0; echo = null; breath = 0; mech.rec = [0, 1, 2, 3].map(i => +(LEVEL.pads || []).some(q => q.i === i && S.cp >= 0 && q.x < LEVEL.cps[S.cp].x)); for (const w of LEVEL.walls || []) w.br = 0; for (const q of LEVEL.bells || []) { q.t = 9; q.ok = 0; } for (const q of LEVEL.plat) { q.rip = 0; q.rt = 0; if (q.k === 'boa' || q.k === 'lift') q.y = q.y0; }
   foes = LEVEL.foes.map(f => ({ ...f, dir: -1, t: rnd(f.x) * 9, dead: 0 })); waves = []; shocks = []; minis = []; parts = []; pops = []; boss = null; song = null; Snd.S.boss = false; Snd.S.song = null;
 }
 function place(dopo) { // dopo = si riprende una partita: prima del primo checkpoint contano il walkman e il taccuino trovati
@@ -178,6 +178,7 @@ function toggle(force) {
 function slap() {
   if (!S.walk || p.cd > 0 || p.hurt > 0) return; if (!F) { pop('Senza musica niente slap', p.x, p.y - 140); p.cd = .5; return; }
   if (ID === 'jazz') { mech.v = (mech.v + 1) % 3; Snd.fx('chord', mech.v); }
+  if (ID === 'rap') mech.giro += p.dir; // scratch: i dischi fanno un quarto di giro dalla parte in cui guarda
   let b;
   if (quiet) { // nel silenzio il tempo lo tieni tu: colpi a distanza regolare valgono doppio
     const d = mt - quiet.last; b = quiet.n > 1 && d > .36 && d < 1.1 && Math.abs(d - quiet.gap) < .1; quiet.gap = d; quiet.last = mt; Object.assign(quiet, { k: 1, x: p.x + p.dir * 40, y: p.y - 60 }); Snd.fx('tamburo', quiet.n++ % 8);
@@ -292,6 +293,10 @@ function rules(dt) {
     else if (q.k === 'rip') { if (p.on === q && !q.rt) { q.rt = .001; Snd.fx('rip'); } if (q.rt) { q.rt += dt; q.rip = q.rt < .55 ? q.rt / .55 * .49 : q.rt < 3 ? 1 : 0; if (q.rt >= 3) q.rt = 0; } }
     else if (q.k === 'lift') { const up = mech.hold > .12 && Math.abs(q.x + q.w / 2 - p.x) < 420, o = q.y; q.y = up ? Math.max(q.y0 - q.ay, q.y - 190 * dt) : p.on === q && q.y < q.y0 ? Math.min(q.y0, q.y + 34 * dt) : Math.min(q.y0, q.y + 110 * dt); if (p.on === q) p.y += q.y - o; }
   }
+  if (ID === 'rap') {
+    if (F) { const m = mech.giro * Math.PI / 2 - mech.ga, v = 5.2 * dt; mech.ga += clamp(m, -v, v); }
+    for (const q of LEVEL.plat) if (q.k === 'giro') { const a = q.a + mech.ga, nx = q.cx + cos(a) * q.r - q.w / 2, ny = q.cy + sin(a) * q.r; if (p.on === q) { p.x += nx - q.x; p.y += ny - q.y; } q.x = nx; q.y = ny; }
+  }
   if (ID === 'dub') {
     if (echo) { echo.path.push([p.x, p.y, p.dir, p.vy]); if (p.vy >= 0 || !F) { if (echo.y - p.y > 90) { if (mech.ghosts.length > 2) mech.ghosts.shift(); mech.ghosts.push({ gh: 1, b: echo.b + 2, path: echo.path, n: 0, st: 0, a: 0, x: 0, y: 1e5, w: 104, gx: 0, gy: 0, dir: 1, ph: 0, vy: 0, ground: false }); } echo = null; } }
     for (const q of mech.ghosts) {
@@ -350,7 +355,7 @@ const FS = (c, glow) => { g.shadowColor = glow || 'transparent'; g.shadowBlur = 
 const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); }, ci = (x, y, r) => { g.beginPath(); g.arc(x, y, Math.max(.1, r), 0, TAU); };
 const type = (s, x, y, px, c, al = 'center', f = 'Shrikhand') => { g.font = `${px}px ${f},"Cooper Black",serif`; g.textAlign = al; g.textBaseline = 'middle'; g.shadowColor = '#14021fee'; g.shadowBlur = px * .45 * dpr; g.fillStyle = c; g.fillText(s, x, y); g.fillText(s, x, y); g.shadowBlur = 0; };
 function battery(x, y, on, k) { g.save(); g.translate(x, y); g.scale(k, k); rr(-4, -18, 8, 5, 1.5); FS(on ? '#ffe2b0' : '#5b4a66'); rr(-10, -14, 20, 31, 4); const G = g.createLinearGradient(-10, 0, 10, 0); on ? [['0', '#8a2c06'], ['.35', '#ffa23c'], ['.55', '#ff7a14'], ['1', '#7a2204']].forEach(q => G.addColorStop(+q[0], q[1])) : (G.addColorStop(0, '#241630'), G.addColorStop(1, '#3a2a48')); FS(G, on && '#ff7a14aa'); if (on) { g.beginPath(); g.moveTo(3, -9); g.lineTo(-5, 3); g.lineTo(0, 3); g.lineTo(-3, 13); g.lineTo(6, 0); g.lineTo(1, 0); g.closePath(); FS('#fff3d8'); } g.restore(); }
-const visi = new Image(); visi.src = 'film/ritratti.webp'; let ferito = 0, felice = 0, notePrima = 0, batP = 4, hudT = 0; // ritratti: 7 look x normale, colpito, felice
+const visi = new Image(); visi.src = 'film/ritratti.webp'; let ferito = 0, felice = 0, notePrima = 0, batP = 4, hudT = 0; // ritratti: 8 look x normale, colpito, felice
 const pennello = (x, y, w, h, c) => { g.beginPath(); g.moveTo(x + 6, y + 5); g.bezierCurveTo(x + w * .3, y - 5, x + w * .7, y + 6, x + w, y + 1); g.lineTo(x + w - 9, y + h * .3); g.lineTo(x + w + 5, y + h * .42); g.lineTo(x + w - 14, y + h * .68); g.lineTo(x + w - 5, y + h * .8); g.bezierCurveTo(x + w * .66, y + h + 5, x + w * .3, y + h - 4, x + 2, y + h); g.closePath(); FS(c); };
 function hud() {
   const pul = F ? pulse() : 0, css = innerWidth / W, k = Math.max(1, Math.min(1.5, .82 / css)), dt = clamp(T - hudT, 0, .1), n = S.notes.length; hudT = T;
@@ -359,7 +364,7 @@ function hud() {
   pennello(52, 14, S.walk ? 226 : 116, S.walk ? 50 : 46, '#1b0630b8'); if (S.walk) pennello(60, 68, 176, 32, '#1b06309c');
   // ritratto: cornice di vinile, la testa esce dal bordo
   const col = F ? '#ffb52e' : '#8fa0cc', R = 40 + pul * 1.6; ci(56, 56, R + 5); FS('#14021f', F && S.walk ? '#ff2f8e' : ''); ci(56, 56, R + 1); g.strokeStyle = col; g.lineWidth = 3; g.stroke(); ci(56, 56, R - 3); { const G = g.createRadialGradient(48, 42, 4, 56, 56, 42); G.addColorStop(0, F ? '#c04bff' : '#6d78a8'); G.addColorStop(1, F ? '#3d1180' : '#252b4a'); FS(G); }
-  if (visi.complete && visi.width) { const q = Math.max(0, ['street', 'funk', 'dub', 'punk', 'jazz', 'techno', 'opera'].indexOf(S.walk && F ? ID : 'street')), r = ferito > 0 ? 1 : felice > 0 ? 2 : 0, u = visi.width / 7, sh = ferito > 0 && !calm() ? Math.sin(T * 60) * 2 : 0; g.save(); g.beginPath(); g.rect(17, -10, 78, 66); g.arc(56, 56, R - 2, 0, Math.PI); g.clip(); g.drawImage(visi, q * u, r * u, u, u, 4 + sh, -3 - pul, 104, 104); g.restore(); }
+  if (visi.complete && visi.width) { const q = Math.max(0, ['street', 'funk', 'dub', 'punk', 'jazz', 'techno', 'opera', 'rap'].indexOf(S.walk && F ? ID : 'street')), r = ferito > 0 ? 1 : felice > 0 ? 2 : 0, u = visi.width / 8, sh = ferito > 0 && !calm() ? Math.sin(T * 60) * 2 : 0; g.save(); g.beginPath(); g.rect(17, -10, 78, 66); g.arc(56, 56, R - 2, 0, Math.PI); g.clip(); g.drawImage(visi, q * u, r * u, u, u, 4 + sh, -3 - pul, 104, 104); g.restore(); }
   const nota = (x, y) => { rr(x + 1, y - 12, 4, 20, 1); FS('#ffc93c', '#ffb01c'); rr(x + 1, y - 12, 11, 5, 2); FS('#ffc93c'); ci(x - 2, y + 8, 5.5); FS('#ffc93c', '#ffb01c'); }, pg = (x, y) => { g.save(); g.translate(x, y); g.rotate(.12); rr(-9, -12, 18, 24, 2); FS('#fff0cc', '#ffd89088'); g.fillStyle = '#3f9cc0'; for (const q of [-6, -1, 4]) g.fillRect(-5, q, 10, 1.6); g.restore(); };
   if (S.walk) {
     for (let i = 0; i < 4; i++) { const lost = i >= p.hp && i < batP; battery(118 + i * 29, 30, i < p.hp || lost && Math.sin(T * 40) > 0, p.hp === 1 && i === 0 ? 1 + sin(T * 9) * .12 : lost ? 1.25 : 1); }

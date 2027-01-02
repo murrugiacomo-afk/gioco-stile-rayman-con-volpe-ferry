@@ -10,6 +10,7 @@ Platform 2.5D per browser. Ferry, una volpe street goffa e simpatica, cerca i ge
 | Jazz | Notte Storta | Ogni slap cambia accordo e forma della strada |
 | Techno | Fabbrica 4/4 | I pulsanti registrano le piattaforme in un loop di quattro battute |
 | Opera | Gran Loggione | Slap tenuto: l'acuto rompe i vetri e alza i palchetti |
+| Rap | Palazzi Parlanti | Slap: scratch, i dischi giganti fanno un quarto di giro dalla parte in cui guardi |
 
 Per giocare apri `index.html` in un browser con WebGL 2.
 

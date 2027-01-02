@@ -2,17 +2,17 @@
 /* Tutti i livelli. Il funk è diviso in sette (LEVELS.funk è una lista); gli altri mondi hanno una regola sua (vedi rules() in game.js). */
 const LEVELS = (() => {
   function world(id, o, build) {
-    const solid = [], plat = [], notes = [], foes = [], decor = [], spk = [], pages = [], cps = [], walls = [], pads = [], zia = [], vents = [], bells = [];
+    const solid = [], plat = [], notes = [], foes = [], decor = [], spk = [], pages = [], cps = [], walls = [], pads = [], zia = [], vents = [], bells = [], dischi = [];
     build({
       G: (x, y, w, h = 1500) => solid.push({ x, y, w, h }), P: (k, x, y, w, q = {}) => plat.push({ k, x, y, w, x0: x, y0: y, ...q }),
       N: (x, y, n = 1, dx = 46, arc = 0) => { for (let i = 0; i < n; i++) notes.push({ x: x + i * dx, y: y - sin(n > 1 ? i / (n - 1) * Math.PI : 0) * arc }); },
       T: (x, y, r) => foes.push({ k: 'tappo', x, y, x0: x, r }), L: (x, y, r) => foes.push({ k: 'labbra', x, y, x0: x, y0: y, r }),
-      V: (x, y) => pages.push({ x, y, v: o.n ? o.n - 1 : pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), W: (x, y, w, h) => vents.push({ x, y, w, h }), B: (g, x1, y1, x2, y2, gx, gy, gh) => { bells.push({ x: x1, y: y1, g }, { x: x2, y: y2, g }); walls.push({ k: 'gate', x: gx, y: gy, w: 34, h: gh, br: 0, g }); }, Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }), noZ: () => { zia.length = 0; },
+      V: (x, y) => pages.push({ x, y, v: o.n ? o.n - 1 : pages.length + 1 }), C: (x, y) => cps.push({ x, y }), M: (k, x, y, w, h) => walls.push({ k, x, y, w, h, br: 0 }), R: (x, y, i) => pads.push({ x, y, i }), S: (x, y) => spk.push({ x, y, w: 78 }), W: (x, y, w, h) => vents.push({ x, y, w, h }), B: (g, x1, y1, x2, y2, gx, gy, gh) => { bells.push({ x: x1, y: y1, g }, { x: x2, y: y2, g }); walls.push({ k: 'gate', x: gx, y: gy, w: 34, h: gh, br: 0, g }); }, D: (x, y, r) => dischi.push({ x, y, r }) - 1, Z: (x, y) => zia.push({ x, y, id: 'zia' + (zia.length + 1) }), noZ: () => { zia.length = 0; },
     });
     const used = [...cps, ...zia, ...pads, ...walls, ...spk, ...bells, ...vents]; let n = 0;
     for (const b of solid) for (let x = b.x + 90; x < b.x + b.w - 60; x += 210 + rnd(x) * 130) if (!used.some(u => Math.abs(u.x - x) < 90) && !(o.door && Math.abs(x - o.door.x) < 215) && !(o.exit && Math.abs(x - o.exit.x) < 170)) decor.push({ x, y: b.y, k: (n * 5 + (rnd(x + 3) * 2 | 0)) % (o.dk || 6), i: n++ });
     const last = solid[solid.length - 1];
-    return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, vents, bells, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
+    return { id, solid, plat, notes, foes, decor, spk, pages, cps, zia, walls, pads, vents, bells, dischi, x0: -1300, x1: last.x + last.w + 500, titleX: 150, run: 390, g: 2300, jump: 870, glide: 125, pb: 1, ...o };
   }
   /* Compositore: un livello è una fila di pezzi appoggiati uno dopo l'altro. c = bordo destro dell'ultimo appoggio.
      g terreno, up cassa e gradone, gl planata, ch catena di piattaforme, mov piattaforma mobile, vent soffio, lift palchetto, gong coppia con cancello, fine uscita. */
@@ -39,6 +39,11 @@ const LEVELS = (() => {
         const x = c.x + (f.gap ?? D), y = f.y || 560; if (f.h) H.push([x + 150, x + 780, f.h, f.h, n]); A.G(x, y, 1060); A.C(x + 70, y); A.T(x + 190, y, 50); A.B(n, x + 330, y - 170, x + 620, y - 170, x + 810, y - 430, 430); A.N(x + 400, y - 60, 4, 50); c.x = x + 1060; c.y = y; return q; },
       gong2(n, f = {}) { // il primo in alto, il secondo sotto
         const x = c.x + (f.gap ?? D), y = f.y || 600; if (f.h) H.push([x + 60, x + 520, f.h, f.h, n]); A.G(x, y, 760); A.C(x + 70, y); A.P('n', x + 290, y - 160, 150); A.B(n, x + 365, y - 330, x + 190, y - 170, x + 490, y - 440, 440); c.x = x + 760; c.y = y; return q; },
+      disco(f = {}) { // giradischi gigante: quattro pedane, ogni slap un quarto di giro. f.su = pedane in diagonale, si esce più in alto
+        say(f.h); const r = f.r || 150, w = f.w || 124, s = f.su ? Math.SQRT1_2 : 1, cx = c.x + (f.gap ?? 55) + w / 2 + r * s, cy = f.su ? c.y + 15 - r * s : c.y - 10 + (f.dy || 0), a0 = f.su ? Math.PI / 4 : 0, id = A.D(cx, cy, r);
+        for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2; A.P('giro', cx + cos(a) * r - w / 2, cy + sin(a) * r, w, { cx, cy, r, a, d: id }); }
+        for (const t of [-.62, 0, .62]) A.N(cx + sin(t) * (r + 74), cy - cos(t) * (r + 74)); if (f.v === 1) A.V(cx, cy - r - 190); if (f.v === -1) A.V(cx, cy + r - 78); if (f.l) A.L(cx, cy - r - 175, 70);
+        c.x = cx + r * s + w / 2; c.y = f.su ? cy - r * s : cy; return q; },
       fine(f = {}) { q.g(2300, 600, { t: [420, 560], n: 5, nx: 260, ...f }); A.E(c.x - 2300 + 860); },
     };
     spec(q);
@@ -216,7 +221,27 @@ const LEVELS = (() => {
         boss: [['Il Gran Tappo', 'Senti che bel niente. L\'ho fatto io.'], ['Ferry', 'Rivoglio la musica. E i miei genitori!']] } },
       ({ G, C }) => { G(-900, 600, 4300); C(60, 600); }),
   ];
-  return { funk, dub, punk, jazz, techno, opera };
+  const rap0 = { hot: ['#ffc23c', '#e0452e', '#4a8cff', '#fff1cf'],
+    boss: { name: 'Il Copione', hp: 28, v: 1040, vx: 430, sv: 440, n: 4, idle: 1.1, seq: 'HThHTS', shh: 'Già sentita!' },
+    verses: ['Ho le tasche bucate ma la rima mi tiene', 'ogni barra che incastro scioglie un po\' le catene', 'Il palazzo mi ascolta con duecento balconi', 'io gli lascio in ascensore le mie due canzoni', 'Se mi perdo nel traffico vado dietro alla cassa', 'mamma e papà sono la voce che passa'],
+    zone: ['cortile', 'balconi', 'sala', 'antenne', 'binari', 'festa'],
+    talk: {
+      intro: [['Ferry', 'Yo. ...Yo? Da quando dico yo?'], ['Ferry', 'I palazzi mi guardano. E borbottano. In rima.']],
+      zia1: [['Zia Vinile', 'Benvenuto ai Palazzi Parlanti. Qui chi non ha una rima fa le scale a piedi.'], ['Zia Vinile', 'Vedi quei dischi grandi come un cortile? Salta su una pedana e dai uno slap: è uno scratch, e il disco fa un quarto di giro dalla parte in cui guardi.'], ['Zia Vinile', 'A destra passi sopra. A sinistra passi sotto. E sotto, a volte, c\'è il lato B.']],
+      zia2: [['Zia Vinile', 'Il Copione fotocopia le rime degli altri e ci mette la sua firma. Da solo non sa dire nemmeno ciao.']],
+      boss: [['Il Copione', 'Ho le tasche bucate ma la rima mi... tiene! Bella, vero? L\'ho scritta io. Adesso.'], ['Ferry', 'Quella è MIA! È nel mio taccuino! C\'è pure la macchia di marmellata!']],
+      won: [['Il Copione', 'Carta... inceppata... Va bene. Una l\'ho scritta davvero. Fa rima "cuore" con "toner".'], ['Ferry', 'È bruttissima. È tua. Tienila stretta. Ora tocca alla mia.']],
+      end: [['Una voce dal nastro', 'Ferry! Papà ha provato a fare freestyle. È ancora alla prima parola.'], ['Ferry', 'Che parola?'], ['Una voce dal nastro', '"Allora." Ma ci mette tanto sentimento. Ti aspettiamo, volpino.']] } };
+  const rap = set('rap', rap0, [
+    ['Il cortile', 0, q => q.g(420, 600, { gap: 0, c: 0, n: 3 }).disco({ h: 'Sali sulla pedana, poi X: uno scratch, un quarto di giro' }).g(460, 560, { gap: 70, t: [300] }).disco({ v: -1, h: 'Guardando a sinistra il disco gira al contrario, e passa sotto' }).g(440, 540, { gap: 70, n: 4 }).gl(480, 560, 460, { t: [300] }).disco().g(440, 500, { gap: 70, s: [250] }).disco().fine()],
+    ['I balconi', ['Mutande, basilico, antenne. E una signora che batte il tempo col mestolo.'], q => q.disco({ su: 1, h: 'Qui lo scratch ti porta su' }).g(420, 380, { gap: 60, t: [270] }).gl(520, 540, 440).disco({ su: 1 }).disco({ su: 1, v: 1 }).g(420, 130, { gap: 60, t: [270] }).gl(640, 520, 460, { s: [250] }).disco().g(440, 480, { gap: 70, t: [290] }).disco({ su: 1 }).g(400, 260, { gap: 60 }).gl(560, 540, 400).fine()],
+    ['La sala giochi', ['Gettoni finiti nell\'ottantanove. La musica no.'], q => q.g(560, 600, { hi: 200, t: [470] }).disco().disco({ gap: 60 }).g(440, 540, { gap: 70, t: [290] }).up(420, 260).disco({ l: 1 }).g(420, 260, { gap: 70, t: [270] }).gl(560, 560, 560, { hi: 180 }).disco({ v: -1 }).disco({ su: 1 }).g(420, 330, { gap: 60, s: [240] }).gl(540, 560, 420).fine()],
+    ['Le antenne', ['Da quassù si prendono tutte le radio. Tutte insieme.'], q => q.disco({ su: 1 }).disco({ su: 1 }).g(420, 190, { gap: 60, t: [270] }).ch('beat', 3, 15, { h: 'Queste vanno a tempo da sole' }).g(420, 250, { t: [270] }).gl(620, 560, 440).disco({ su: 1 }).mov({ ax: 70 }).disco({ su: 1, v: 1 }).g(420, 160, { gap: 60, t: [270] }).gl(640, 540, 460, { s: [250] }).disco().fine()],
+    ['I binari', ['Il treno è pieno di scritte. Una dice "Ferry torna". Un\'altra volpe? Un altro Ferry?'], q => q.mov({ ax: 80 }).g(440, 560, { t: [290] }).ch('beat', 2, -20).disco().ch('beat', 2, -20, { i: 1, gap: 70 }).g(440, 480, { s: [250] }).disco({ su: 1 }).mov({ ay: 60 }).g(420, 280, { t: [270] }).gl(560, 540, 440).disco({ l: 1 }).disco({ gap: 60, v: -1 }).g(440, 500, { gap: 70, t: [290] }).ch('beat', 3, -15).fine()],
+    ['Block party', ['Hanno chiuso la strada. Hanno acceso TUTTO.'], q => q.g(560, 600, { hi: 200, t: [470] }).disco({ su: 1 }).disco().g(420, 380, { gap: 70, t: [270] }).ch('beat', 2, 0).disco({ gap: 70, l: 1 }).g(420, 380, { gap: 70, s: [240] }).up(400, 250, { t: [260] }).gl(640, 560, 440).disco({ su: 1 }).disco({ su: 1, v: 1 }).mov({ ax: 80 }).g(420, 160, { t: [270] }).gl(640, 540, 440).disco().disco({ gap: 60 }).fine()],
+  ], ['Lo studio vuoto', ['...', 'Nessuna base. Nessun palazzo che borbotta.', 'E allora a cappella. Uno, due, prova.']], A => { const id = A.D(1310, 300, 150); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; A.P('giro', 1310 + cos(a) * 150 - 60, 300 + sin(a) * 150, 120, { cx: 1310, cy: 300, r: 150, a, d: id }); } });
+
+  return { funk, dub, punk, jazz, techno, opera, rap };
 })();
-/* Quando tutti e sei i mondi hanno la loro canzone. */
-const FINALE = [['Ferry', 'Funk, dub, punk, jazz, techno, opera... il nastro è di nuovo intero!'], ['Mamma', 'Ferry! Fatti vedere. Sei cresciuto. E la parrucca? E la cresta? E le scarpe ancora slacciate!'], ['Papà', 'Volpino... abbiamo sentito tutto. Ogni verso. Eravamo il nastro su cui cantavi.'], ['Ferry', 'Quindi non vi ho cercato. Vi ho... registrato?'], ['Mamma', 'Andiamo a casa. La cucina deve ricominciare a cantare.'], ['Ferry', 'Un attimo. Mi allaccio le scarpe. No. Andiamo e basta.']];
+/* Quando tutti e sette i mondi hanno la loro canzone. */
+const FINALE = [['Ferry', 'Funk, dub, punk, jazz, techno, opera, rap... il nastro è di nuovo intero!'], ['Mamma', 'Ferry! Fatti vedere. Sei cresciuto. E la parrucca? E la cresta? E le scarpe ancora slacciate!'], ['Papà', 'Volpino... abbiamo sentito tutto. Ogni verso. Eravamo il nastro su cui cantavi.'], ['Ferry', 'Quindi non vi ho cercato. Vi ho... registrato?'], ['Mamma', 'Andiamo a casa. La cucina deve ricominciare a cantare.'], ['Ferry', 'Un attimo. Mi allaccio le scarpe. No. Andiamo e basta.']];

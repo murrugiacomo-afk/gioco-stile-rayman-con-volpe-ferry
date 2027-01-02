@@ -27,4 +27,5 @@ const WORLDS = [
   ['jazz', 'Jazz', 'Notte Storta', 'Le strade improvvisano: il livello cambia forma ogni volta che Ferry azzarda una nota.', '#2c49a8', '#fff1cf'],
   ['techno', 'Techno', 'Fabbrica 4/4', 'Il mondo è un loop di quattro battute. Quello che registri nel primo giro ti aiuta nel secondo.', '#0a5f6c', '#e9f6f6'],
   ['opera', 'Opera', 'Gran Loggione', 'Teatri infiniti e velluto. Si tiene l\'acuto per rompere i vetri e commuovere i nemici.', '#8c1428', '#fff1cf'],
+  ['rap', 'Rap', 'Palazzi Parlanti', 'Dischi giganti girano fra i tetti. Ogni slap è uno scratch: il disco fa un quarto di giro e ti porta dall\'altra parte.', '#c8402e', '#fff1cf'],
 ];
