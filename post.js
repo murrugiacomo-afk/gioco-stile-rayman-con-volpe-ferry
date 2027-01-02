@@ -23,7 +23,7 @@ const Post = (() => {
       for(int i=0;i<30;i++){q+=rf*st;st*=1.135;vec2 u=(vec2(q.x*pr.x,q.y*pr.y)/-q.z)-pr.zw;u=u*.5+.5;if(u.x<0.||u.x>1.||u.y>1.||u.y<0.)break;float e=lz(texture2D(z,u).r);if(e<-q.z&&-q.z-e<st*2.5+20.*k){hc=min(texture2D(a,u).rgb,vec3(4.));hit=smoothstep(0.,.1,min(min(u.x,1.-u.x),1.-u.y));break;}}
       float fr=.2+.8*pow(1.-max(-rd.y,0.),2.5);c=mix(c,hc*.9,hit*fr);if(wm>.01){float dw=-p.z,H=cp.y-wy,ym=-H/max(dw*1.04,2350.)*pr.y*2.+H/dw*pr.y-pr.w;vec2 u=vec2(v.x+rp.x*.016,ym*.5+.5+rp.y*.05);if(u.y<.99){float e=lz(texture2D(z,u).r);if(e>dw+60.)c=mix(c,min(texture2D(a,u).rgb,vec3(3.)),wm*(1.-hit)*smoothstep(.99,.8,u.y));}}}
       if(ink>.01&&!sky&&w.z>-520.){vec2 e=px*.5*max(1.,.5/px.y/900.)*.95;float m=0.;m=max(m,lz(texture2D(z,v+vec2(e.x,0.)).r));m=max(m,lz(texture2D(z,v-vec2(e.x,0.)).r));m=max(m,lz(texture2D(z,v+vec2(0.,e.y)).r));m=max(m,lz(texture2D(z,v-vec2(0.,e.y)).r));float k=smoothstep(9.,34.,m+p.z)*ink*smoothstep(-520.,-200.,w.z);c=mix(c,c*vec3(.16,.1,.2),k);}
-      float sx=(v.x-.5)*asp+(v.y-.42)*.62,fa=zl>.01?smoothstep(.62,.12,abs(sx)):0.;if(zl>.01&&!sky)c*=mix(vec3(1.),mix(vec3(.55,.52,.66),vec3(1.42),fa),zl*smoothstep(-900.,-300.,w.z));
+      float sx=(v.x-.5)*asp+(v.y-.42)*.62,fa=zl>.01?smoothstep(.62,.12,abs(sx)):0.;if(zl>.01&&!sky)c*=mix(vec3(1.),mix(vec3(.55,.52,.66),vec3(1.42),max(fa,.5*smoothstep(-95.,-50.,w.z)*smoothstep(95.,60.,w.z))),zl*smoothstep(-900.,-300.,w.z));
       float bh=max(0.,-w.z-110.),n=fbm(w.xy*.0016+vec2(t*.02,-t*.012)+w.z*.0009);
       vec2 q=(v-sun)*vec2(asp,1.);float sg=exp(-dot(q,q)*3.2);
       vec3 fc=mix(lo,hi,smoothstep(.12,.8,v.y+(n-.5)*.25))+sc*sg;
