@@ -19,7 +19,7 @@ window.Menu = (() => {
   }
   function blocca() { const no = !pronto && !ko; for (const b of ['bCont', 'bPlay', 'bOpz']) $(b).disabled = no; $('title').classList.toggle('attesa', !pronto); $('load').className = pronto ? '' : ko ? 'on ko' : 'on'; }
   function carica(testo, k) {
-    if (k === null || k === undefined) { pronto = true; ko = false; grafica(); } else { pronto = ko = false; $('bar').style.transform = `scaleX(${Math.min(1, Math.max(0, k))})`; if (testo) $('loadT').textContent = testo; }
+    if (k === null || k === undefined) { pronto = true; ko = false; grafica(); } else { pronto = ko = false; $('bar').style.transform = $('vB').style.transform = `scaleX(${Math.min(1, Math.max(0, k))})`; if (testo) $('loadT').textContent = testo; }
     blocca();
   }
   function errore(t) { pronto = false; ko = true; $('loadT').textContent = t; blocca(); }

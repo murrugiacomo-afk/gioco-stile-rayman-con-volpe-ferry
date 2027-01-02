@@ -69,7 +69,12 @@ $('bQuit').onclick = title; $('bBack').onclick = title;
 $('bNote').onclick = () => state === 'play' && openBook(!!S.won);
 function pause(on) { if (on && state === 'play') { state = 'pause'; show('pause'); Snd.pause(true); $('bRes').focus(); } else if (!on && state === 'pause') { state = 'play'; show(null); Snd.pause(false); } }
 function title() { store(); vivo = false; Snd.pause(false); Snd.S.boss = false; Snd.S.song = null; Snd.S.quiet = false; quiet = null; Snd.S.mode = 'none'; state = 'title'; F = false; wipe = null; show('title'); menu('titolo'); }
-addEventListener('visibilitychange', () => { if (document.hidden) { store(); pause(true); } });
+addEventListener('visibilitychange', () => { if (document.hidden) { store(); pause(true); if (state !== 'film') Snd.pause(true); } else sveglia(); });
+/* dopo una chiamata o il blocco schermo il telefono lascia l'audio addormentato: lo si sveglia al ritorno o al primo tocco */
+function sveglia() { const a = Snd.ctx; if (a && a.state !== 'running' && a.state !== 'closed' && state !== 'pause' && !document.hidden) a.resume().catch(() => { }); }
+for (const e of ['pointerdown', 'touchend', 'keydown', 'pageshow']) addEventListener(e, sveglia, true);
+/* se il telefono si riprende la memoria grafica, lo schermo resterebbe nero: si salva e si riparte dal menu */
+$('cv').addEventListener('webglcontextlost', e => { e.preventDefault(); store(); pause(true); Snd.pause(true); const d = document.createElement('p'); d.id = 'perso'; d.setAttribute('role', 'status'); d.textContent = 'Un attimo, riaccendo le luci. La partita è salva.'; document.body.append(d); const via = () => { if (document.hidden) document.addEventListener('visibilitychange', via, { once: true }); else location.reload(); }; setTimeout(via, 1200); });
 addEventListener('pagehide', store);
 
 /* taccuino */
@@ -117,11 +122,13 @@ function map() {
 }
 /* cambio di mondo: si smonta tutto e si rimonta con un altro genere */
 let busy = false;
+/* sipario fra un livello e l'altro: un disco gira mentre il mondo si monta, poi si apre un cerchio su Ferry */
+function velo(su, subito) { const v = $('velo'); clearTimeout(velo.t); if (su) { const w = INFO(ID); v.style.setProperty('--c', HOT[0]); v.style.setProperty('--d', HOT[1]); $('vM').textContent = w[1]; $('vL').textContent = LEVEL.n ? (LEVEL.boss ? 'Boss: ' : LEVEL.n + '. ') + LEVEL.name : ''; $('vB').style.transform = 'scaleX(0)'; v.className = ''; v.hidden = false; return; } if (v.hidden) return; if (subito) { v.hidden = true; return; } v.className = 'apri'; velo.t = setTimeout(() => { v.hidden = true; }, calm() ? 350 : 950); }
 async function enter(id, cont, n) {
   if (busy) return; store(); const q = load(id) || {}, lv = LV(id), fine = Save.finito(q); if (lv) n = n || (fine ? 1 : q.n) || 1;
   cont = cont && !fine && (!lv || q.n === n) && (q.cp >= 0 || !!(lv ? LEVELS[id][n - 1] : LEVELS[id]).book && !!(q.book || (q.notes || []).length)); // nel vicolo si riparte anche col solo taccuino
   const riprendi = () => { S = Object.assign(fresh(), q, lv ? { n } : {}); S.own = Save.own; };
-  if (id !== ID || !ready || lv && LEVEL.n !== n) { vivo = false; busy = true; Snd.init(); Snd.S.quiet = false; Snd.S.mode = 'none'; quiet = null; use(id, n); riprendi(); title(); try { await build(); } finally { busy = false; } if (!ready) return; } else riprendi();
+  if (id !== ID || !ready || lv && LEVEL.n !== n) { vivo = false; busy = true; Snd.init(); Snd.S.quiet = false; Snd.S.mode = 'none'; quiet = null; use(id, n); riprendi(); velo(true); title(); try { await build(); } finally { busy = false; if (!ready) velo(false, true); } if (!ready) return; velo(false); } else riprendi();
   start(cont);
 }
 /* fine di un livello */
@@ -358,14 +365,15 @@ function hud() {
 function hints() { hint = ''; if (state !== 'play' || boss) return; if (S.won) { hint = touch ? 'Apri il taccuino per finire la canzone' : 'N per aprire il taccuino e finire la canzone'; return; } for (const h of LEVEL.hints || []) if (p.x > h[0] && p.x < h[1]) { if (h[4] && LEVEL.bells.some(q => q.g === h[4] && q.ok)) continue; if (h[5] && (!F || p.y < h[5])) { if (p.y > h[5]) hint = 'Ora la cassa è vera. Sali!'; continue; } hint = touch ? h[3] : h[2]; } if (!S.walk && p.x > 1380) hint = S.book ? 'Qualcosa brilla su quelle casse' : 'Meglio non partire senza il taccuino'; if (!F && S.walk && !hint && (LEVEL.n !== 3 || p.x < 480)) hint = touch ? 'Walkman per riaccendere la musica' : 'C per riaccendere la musica'; }
 
 
-let zoom = 1;
+let zoom = 1, sogno = 0; // sogno: col groove al massimo i bordi del mondo ondeggiano e prendono colori
 const SONGLOOK = ['funk', 'dub', 'punk', 'jazz', 'funk'];
 function scene(dt) {
   const beatN = beat(), z = zoom, w = W / z, h = H / z, sh = calm() ? 0 : shake * .7, idle = p.ground && Math.abs(p.vx) < 20;
   let wp = null; if (wipe) { const k = Math.min(1, wipe.t / (wipe.slow ? 2.1 : .55)); wp = { x: wipe.x, y: wipe.y, to: wipe.to, blk: wipe.blk, k: wipe.slow ? k ** 2.4 + .06 * k : k * k * (3 - 2 * k) }; }
   if (fam) { if (fam.on) { if (!fam.e) burst(p.x, p.y - 80, 40, HOT, 560); fam.e = Math.min(1, fam.e + dt / .45); } if (fam.abb) fam.k = Math.min(1, fam.k + dt / .8); if (fam.on) { const d = $('dlg').getBoundingClientRect(); if (d.top > 0) fam.f = lerp(fam.f || .7, clamp((d.top - 44) / innerHeight, .3, .8), 1 - Math.exp(-dt * 5)); fam.m = Math.min(1, (fam.m || 0) + dt / .7); } }
   const fm = fam && fam.m ? fam.m * fam.m * (3 - 2 * fam.m) : 0;
-  Gfx.render({ T, F, fam, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: lerp(cam.x + (p.x - cam.x) * (1 - 1 / z), p.x - w / 2, fm) + (Math.random() - .5) * sh, y: lerp(cam.y + (p.y - 60 - cam.y) * (1 - 1 / z), p.y + 8 - h * (fam && fam.f || .7), fm) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
+  { const v = calm() || quiet || !F ? 0 : song ? 1 : groove >= 75 ? .85 : groove >= 50 ? .25 : 0; sogno += (v - sogno) * (1 - Math.exp(-dt / (v > sogno ? 1.6 : .7))); }
+  Gfx.render({ T, F, sogno, fam, wipe: wp, world: ID, mech, quiet, foeScale: ES, style: ID === 'funk' && song && song.i >= 0 ? STYLES[SONGLOOK[Math.min(4, song.i)]] : null, x: lerp(cam.x + (p.x - cam.x) * (1 - 1 / z), p.x - w / 2, fm) + (Math.random() - .5) * sh, y: lerp(cam.y + (p.y - 60 - cam.y) * (1 - 1 / z), p.y + 8 - h * (fam && fam.f || .7), fm) + (Math.random() - .5) * sh, W: w, H: h, p, S, pul: pulse(), beat: beatN, waves, foes, minis, shocks, parts, boss, song, ferry: !(p.inv > 0 && p.hurt <= 0 && sin(T * 34) > .3),
     fo: { act, lead: state === 'done' || S.won ? 1 : 0, talk: state === 'talk', front: p.front, t: T, dt, ph: p.ph, run: p.ground ? clamp(Math.abs(p.vx) / 300, 0, 1) : 0, ground: p.ground, vy: p.vy, dir: p.dir, glide: p.glide, slap: p.slap, hurt: p.hurt > 0, afro: groove / 25, walk: S.walk, dance: song || (idle && F && !quiet && S.walk && state !== 'talk' && act.idle % 16 < 9), sing: !!song, beat: beatN, sx: p.sx, sy: p.sy } });
   for (const q of pops) { g.globalAlpha = Math.min(1, q.t * 3); g.font = '27px Shrikhand,serif'; const l = g.measureText(q.s).width / 2 + 10; type(q.s, clamp(q.x - cam.x, l, Math.max(l, W - l)), q.y - cam.y - (1.1 - q.t) * 46, 27, q.c); } g.globalAlpha = 1;
 }
